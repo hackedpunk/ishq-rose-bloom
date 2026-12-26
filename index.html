@@ -1,0 +1,4300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ISHQ • Multilingual 3D Flower Bloom</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Nastaliq+Urdu:wght@400;600&family=Noto+Sans+Devanagari:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030205;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+      background: radial-gradient(circle at 50% 45%, #0d0712 0%, #030205 70%, #000000 100%);
+    }
+    .vignette-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(circle at 50% 50%, transparent 55%, rgba(2, 1, 4, 0.72) 100%);
+    }
+    .font-display {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+    .glass-panel {
+      background: rgba(10, 8, 14, 0.66);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+    }
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.14);
+      height: 4px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      background: #ffb8cf;
+      box-shadow: 0 0 10px rgba(255, 184, 207, 0.85);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.25);
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 9999px;
+      background: #ffb8cf;
+      box-shadow: 0 0 10px rgba(255, 184, 207, 0.85);
+      cursor: pointer;
+    }
+    .hud-fade {
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .hud-hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translateY(10px);
+    }
+    .act-pill-active {
+      background: rgba(255, 184, 207, 0.22) !important;
+      color: #ffd6e5 !important;
+      border-color: rgba(255, 184, 207, 0.45) !important;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 9999px;
+    }
+    .trim-stage {
+      position: relative;
+      height: 54px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+    }
+    .trim-stage:active {
+      cursor: grabbing;
+    }
+    .trim-window {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      background: linear-gradient(180deg, rgba(255, 184, 207, 0.24), rgba(244, 114, 182, 0.14));
+      border-top: 2px solid rgba(255, 198, 218, 0.92);
+      border-bottom: 2px solid rgba(255, 198, 218, 0.92);
+      border-left: 4px solid #ffb8cf;
+      border-right: 4px solid #ffb8cf;
+      border-radius: 8px;
+      box-shadow: 0 0 18px rgba(255, 160, 195, 0.32), inset 0 0 12px rgba(255, 184, 207, 0.15);
+      pointer-events: none;
+      will-change: transform, width;
+    }
+    .trim-playhead {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 0;
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.95);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      will-change: transform, opacity;
+    }
+  </style>
+
+  <!-- Three.js r160 ES Modules via jsDelivr -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen WebGL Canvas -->
+  <div id="webgl-container"></div>
+  <div class="vignette-overlay"></div>
+
+  <!-- Act 5 Floating Dedication Overlay -->
+  <div id="finale-dedication" class="fixed bottom-28 sm:bottom-32 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center opacity-0 transition-opacity duration-1000 px-4">
+    <div id="dedication-to" class="font-display italic text-3xl sm:text-5xl text-pink-100/90 tracking-wide drop-shadow-[0_2px_18px_rgba(255,160,195,0.45)]"></div>
+    <div id="dedication-from" class="mt-1.5 text-xs sm:text-sm tracking-[0.25em] uppercase text-pink-200/65"></div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-msg" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 glass-panel px-4 py-2 rounded-full text-xs font-medium text-pink-100 border border-pink-300/35 opacity-0 pointer-events-none transition-all duration-300 -translate-y-2">
+    Shareable link copied!
+  </div>
+
+  <!-- Fallback Export Progress Pill (Shown if re-recording on demand) -->
+  <div id="export-banner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 glass-panel rounded-full px-4 py-2 hidden items-center gap-3 border border-rose-400/40 shadow-[0_10px_35px_rgba(244,63,94,0.28)]">
+    <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shadow-[0_0_10px_#f43f5e]"></span>
+    <div class="flex flex-col min-w-[140px] sm:min-w-[185px]">
+      <div class="flex items-center justify-between text-[11px] font-medium text-white/90">
+        <span id="export-status-text">Preparing Video...</span>
+        <span id="export-time-text" class="font-mono text-pink-200 ml-2">00.0s / 38.0s</span>
+      </div>
+      <div class="w-full h-1 bg-white/10 rounded-full overflow-hidden mt-1">
+        <div id="export-progress-bar" class="h-full bg-gradient-to-r from-rose-400 via-pink-300 to-rose-200 w-0 transition-all duration-150"></div>
+      </div>
+    </div>
+    <button id="btn-export-stop-save" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-pink-300/20 hover:bg-pink-300/35 text-pink-100 border border-pink-300/35 transition">
+      Save Now
+    </button>
+    <button id="btn-export-cancel" class="px-2 py-1 rounded-full text-[11px] text-white/60 hover:text-white hover:bg-white/10 transition">
+      Cancel
+    </button>
+  </div>
+
+  <!-- Pre-Start Creator Setup Panel & Pure Gift Recipient Curtain -->
+  <div id="name-curtain" class="fixed inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-md px-4 py-5 transition-all duration-700 opacity-0 pointer-events-none">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 w-full max-w-lg max-h-[92vh] overflow-y-auto custom-scroll border border-pink-200/15 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+
+      <!-- CREATOR MODE: Complete Setup Panel BEFORE Starting -->
+      <div id="curtain-creator" class="flex flex-col">
+        <div class="text-center mb-5">
+          <span class="text-[10px] tracking-[0.35em] uppercase text-pink-200/70">ISHQ • ETERNAL BLOOM</span>
+          <h2 class="font-display italic text-3xl sm:text-4xl text-white/95 mt-1 tracking-wide">Craft Your Flower</h2>
+          <p class="text-[11px] text-white/50 mt-1">Personalize everything here before blooming — gift recipients see only the final bloom</p>
+        </div>
+
+        <form id="name-form" class="w-full space-y-3.5">
+          <!-- Flower Type Selector -->
+          <div>
+            <label class="block text-[11px] text-white/65 mb-1.5 pl-1">Choose Flower</label>
+            <div class="grid grid-cols-4 gap-1.5" id="setup-flower-btns">
+              <button type="button" data-flower="rose" class="flower-btn py-2 px-1 rounded-xl text-xs bg-pink-300/20 text-pink-100 border border-pink-300/50 font-medium transition flex flex-col items-center gap-0.5">
+                <span class="text-sm leading-none">🌹</span>
+                <span>Rose</span>
+              </button>
+              <button type="button" data-flower="tulip" class="flower-btn py-2 px-1 rounded-xl text-xs bg-white/5 hover:bg-white/15 text-white/70 border border-white/10 transition flex flex-col items-center gap-0.5">
+                <span class="text-sm leading-none">🌷</span>
+                <span>Tulip</span>
+              </button>
+              <button type="button" data-flower="lotus" class="flower-btn py-2 px-1 rounded-xl text-xs bg-white/5 hover:bg-white/15 text-white/70 border border-white/10 transition flex flex-col items-center gap-0.5">
+                <span class="text-sm leading-none">🪷</span>
+                <span>Lotus</span>
+              </button>
+              <button type="button" data-flower="lily" class="flower-btn py-2 px-1 rounded-xl text-xs bg-white/5 hover:bg-white/15 text-white/70 border border-white/10 transition flex flex-col items-center gap-0.5">
+                <span class="text-sm leading-none">⚜️</span>
+                <span>Lily</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Name & Sender -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-white/65 mb-1 pl-1">Loved One's Name</label>
+              <input
+                id="input-loved-name"
+                type="text"
+                maxlength="24"
+                autocomplete="off"
+                placeholder="e.g. Airnal"
+                class="w-full bg-black/50 border border-pink-200/25 focus:border-pink-300/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-pink-300/20 transition"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] text-white/65 mb-1 pl-1">From (Optional)</label>
+              <input
+                id="input-sender-name"
+                type="text"
+                maxlength="24"
+                autocomplete="off"
+                placeholder="Your name..."
+                class="w-full bg-black/40 border border-white/12 focus:border-pink-200/50 rounded-xl px-3.5 py-2.5 text-sm text-white/90 placeholder-white/30 focus:outline-none transition"
+              />
+            </div>
+          </div>
+
+          <!-- Language Mix & Word Density -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-white/65 mb-1 pl-1">Language Mix</label>
+              <select
+                id="setup-lang-mix"
+                class="w-full bg-black/55 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-pink-300/60"
+              >
+                <option value="default">Urdu + English + Hindi (Dominant)</option>
+                <option value="urdu">Urdu &amp; Roman Urdu</option>
+                <option value="hindi">Hindi &amp; Hinglish</option>
+                <option value="english">English Only</option>
+                <option value="global">Global Mix</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-white/65 mb-1 pl-1">Word Density</label>
+              <div class="grid grid-cols-3 gap-1.5" id="setup-density-btns">
+                <button type="button" data-density="38000" class="density-btn py-2 rounded-xl text-[11px] bg-white/5 hover:bg-white/15 text-white/70 transition border border-white/10">38k</button>
+                <button type="button" data-density="55000" class="density-btn py-2 rounded-xl text-[11px] bg-pink-300/20 text-pink-100 border border-pink-300/45 font-medium transition">55k</button>
+                <button type="button" data-density="68000" class="density-btn py-2 rounded-xl text-[11px] bg-white/5 hover:bg-white/15 text-white/70 transition border border-white/10">68k</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Custom Words / Shayari (Woven into Flower, Share Link & Downloaded Video) -->
+          <div>
+            <div class="flex items-center justify-between mb-1 px-1">
+              <label class="text-[11px] text-white/65">Custom Text / Shayari (Optional)</label>
+              <span class="text-[10px] text-white/40">Comma or new line separated</span>
+            </div>
+            <textarea
+              id="setup-custom-words"
+              rows="2"
+              class="w-full bg-black/50 border border-white/15 focus:border-pink-300/65 rounded-xl p-2.5 text-xs text-white/95 placeholder-white/30 focus:outline-none resize-none custom-scroll"
+              placeholder="Leave blank for poetic Urdu/English/Hindi defaults, or add your own lines..."
+            ></textarea>
+          </div>
+
+          <!-- Flower Color Palette -->
+          <div>
+            <label class="block text-[11px] text-white/65 mb-1.5 pl-1">Color Palette</label>
+            <div class="flex items-center justify-between gap-2" id="setup-palette-swatches">
+              <button type="button" data-palette="blush" class="palette-btn flex-1 h-7 rounded-xl ring-2 ring-white ring-offset-1 ring-offset-black transition hover:scale-[1.03]" style="background: linear-gradient(135deg, #ffd1e2, #c9597e);" title="Blush Velvet"></button>
+              <button type="button" data-palette="crimson" class="palette-btn flex-1 h-7 rounded-xl opacity-75 hover:opacity-100 transition hover:scale-[1.03]" style="background: linear-gradient(135deg, #ff5e7e, #8a0f28);" title="Royal Crimson"></button>
+              <button type="button" data-palette="rosegold" class="palette-btn flex-1 h-7 rounded-xl opacity-75 hover:opacity-100 transition hover:scale-[1.03]" style="background: linear-gradient(135deg, #ffe2c8, #b87362);" title="Rose Gold"></button>
+              <button type="button" data-palette="ivory" class="palette-btn flex-1 h-7 rounded-xl opacity-75 hover:opacity-100 transition hover:scale-[1.03]" style="background: linear-gradient(135deg, #ffffff, #c8b8c4);" title="Ivory Pearl"></button>
+              <button type="button" data-palette="lavender" class="palette-btn flex-1 h-7 rounded-xl opacity-75 hover:opacity-100 transition hover:scale-[1.03]" style="background: linear-gradient(135deg, #e5ccff, #7c4db8);" title="Twilight Lavender"></button>
+            </div>
+          </div>
+
+          <!-- Optional Music Upload & Video Download Preference (Set BEFORE starting) -->
+          <div class="bg-white/[0.03] border border-white/10 rounded-2xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 px-0.5">
+              <span class="text-[11px] font-medium text-white/75">Music &amp; Clip Selector</span>
+              <div class="inline-flex bg-black/50 p-0.5 rounded-xl border border-white/10 text-[10px]">
+                <button type="button" id="tab-music-featured" class="px-2.5 py-1 rounded-lg bg-pink-300/20 text-pink-100 font-medium transition">4 Songs</button>
+                <button type="button" id="tab-music-upload" class="px-2.5 py-1 rounded-lg text-white/60 hover:text-white transition">Upload Own</button>
+                <button type="button" id="tab-music-none" class="px-2.5 py-1 rounded-lg text-white/60 hover:text-white transition">None</button>
+              </div>
+            </div>
+
+            <!-- Option 1: 4 Featured Songs -->
+            <div id="panel-music-featured" class="space-y-2">
+              <div class="grid grid-cols-2 gap-1.5" id="featured-tracks-grid">
+                <button type="button" data-track="track1" class="featured-track-btn text-left px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 transition flex items-center justify-between gap-1.5">
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-medium text-white/90 truncate">1. Tamally Maak</div>
+                    <div class="text-[9px] text-white/45 truncate" data-track-sub="track1">Romantic Classic</div>
+                  </div>
+                  <span class="w-1.5 h-1.5 rounded-full bg-white/25 shrink-0" data-track-dot="track1"></span>
+                </button>
+                <button type="button" data-track="track2" class="featured-track-btn text-left px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 transition flex items-center justify-between gap-1.5">
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-medium text-white/90 truncate">2. Tum Hi Ho</div>
+                    <div class="text-[9px] text-white/45 truncate" data-track-sub="track2">Hindi Love Ballad</div>
+                  </div>
+                  <span class="w-1.5 h-1.5 rounded-full bg-white/25 shrink-0" data-track-dot="track2"></span>
+                </button>
+                <button type="button" data-track="track3" class="featured-track-btn text-left px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 transition flex items-center justify-between gap-1.5">
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-medium text-white/90 truncate">3. Qusad Einy</div>
+                    <div class="text-[9px] text-white/45 truncate" data-track-sub="track3">Soft Acoustic Love</div>
+                  </div>
+                  <span class="w-1.5 h-1.5 rounded-full bg-white/25 shrink-0" data-track-dot="track3"></span>
+                </button>
+                <button type="button" data-track="track4" class="featured-track-btn text-left px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 transition flex items-center justify-between gap-1.5">
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-medium text-white/90 truncate">4. Aashiqui Theme</div>
+                    <div class="text-[9px] text-white/45 truncate" data-track-sub="track4">Love Theme</div>
+                  </div>
+                  <span class="w-1.5 h-1.5 rounded-full bg-white/25 shrink-0" data-track-dot="track4"></span>
+                </button>
+              </div>
+
+              <!-- Quick Preview Loader (Shown if /music/trackX.m4a or .mp3 isn't present yet) -->
+              <div id="featured-local-helper" class="hidden items-center justify-between gap-2 bg-pink-300/[0.07] border border-pink-300/20 rounded-xl px-2.5 py-1.5">
+                <span id="featured-helper-text" class="text-[10px] text-pink-100/80 leading-tight">
+                  Preview mode: attach this song now (or put <code class="text-pink-200">track1–4.m4a</code> in <code class="text-pink-200">/music/</code> for local &amp; Vercel)
+                </span>
+                <label for="featured-attach-input" class="shrink-0 px-2.5 py-1 rounded-lg bg-pink-300/25 hover:bg-pink-300/40 text-pink-100 text-[10px] font-medium cursor-pointer transition">
+                  Load Audio
+                </label>
+                <input id="featured-attach-input" type="file" accept="audio/*" multiple class="hidden" />
+              </div>
+            </div>
+
+            <!-- Option 2: Upload Your Own Music -->
+            <div id="panel-music-upload" class="hidden items-center gap-2">
+              <label
+                for="setup-audio-input"
+                class="flex-1 py-2 px-3 rounded-xl text-xs font-medium text-pink-100 bg-white/5 hover:bg-white/10 border border-white/12 flex items-center justify-center gap-2 cursor-pointer transition"
+              >
+                <svg class="w-3.5 h-3.5 text-pink-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                </svg>
+                <span id="setup-audio-label" class="truncate">Choose Your Own Song (MP3 / WAV / M4A)</span>
+              </label>
+              <button type="button" id="btn-clear-audio" class="hidden px-2.5 py-2 rounded-xl text-[11px] text-white/60 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition" title="Remove audio">
+                ✕
+              </button>
+              <input id="setup-audio-input" type="file" accept="audio/*" class="hidden" />
+            </div>
+
+            <!-- Instagram-Note-Style Scrolling Clip Selector -->
+            <div id="music-trimmer-box" class="hidden pt-2 border-t border-white/10 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <button type="button" id="btn-preview-clip" class="w-7 h-7 shrink-0 rounded-full bg-pink-300/25 hover:bg-pink-300/40 border border-pink-300/45 text-pink-100 flex items-center justify-center transition" title="Preview Selected Part">
+                    <svg id="icon-prev-play" class="w-3 h-3 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                    <svg id="icon-prev-pause" class="w-3 h-3 hidden" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
+                    <svg id="icon-prev-loading" class="w-3.5 h-3.5 hidden animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                  </button>
+                  <div class="min-w-0">
+                    <div id="trim-track-name" class="text-[11px] font-medium text-white/90 truncate">Selected Song</div>
+                    <div id="trim-range-label" class="text-[10px] font-mono text-pink-200/85">00:00 – 00:38 • Loops if shorter</div>
+                  </div>
+                </div>
+                <!-- Specific Window Length Pills -->
+                <div class="flex items-center gap-1 shrink-0" id="trim-duration-pills">
+                  <button type="button" data-cliplen="15" class="cliplen-btn px-1.5 py-0.5 rounded-md text-[10px] bg-white/5 hover:bg-white/15 text-white/65 border border-white/10 transition">15s</button>
+                  <button type="button" data-cliplen="20" class="cliplen-btn px-1.5 py-0.5 rounded-md text-[10px] bg-white/5 hover:bg-white/15 text-white/65 border border-white/10 transition">20s</button>
+                  <button type="button" data-cliplen="30" class="cliplen-btn px-1.5 py-0.5 rounded-md text-[10px] bg-pink-300/25 text-pink-100 border border-pink-300/45 font-medium transition">30s</button>
+                  <button type="button" data-cliplen="38" class="cliplen-btn px-1.5 py-0.5 rounded-md text-[10px] bg-white/5 hover:bg-white/15 text-white/65 border border-white/10 transition">38s</button>
+                </div>
+              </div>
+
+              <!-- Draggable Waveform Bar (Instagram Note Style) -->
+              <div id="trim-stage" class="trim-stage" title="Drag left or right to choose your exact part">
+                <canvas id="waveform-canvas" class="w-full h-full block"></canvas>
+                <canvas id="waveform-canvas-active" class="absolute inset-0 w-full h-full block pointer-events-none" style="will-change: clip-path;"></canvas>
+                <div id="trim-window" class="trim-window"></div>
+                <div id="trim-playhead" class="trim-playhead"></div>
+              </div>
+
+              <!-- Smooth Scroll Slider Underneath for Precision -->
+              <div class="flex items-center gap-2">
+                <span id="trim-start-time" class="text-[10px] font-mono text-white/55 w-9 shrink-0">00:00</span>
+                <input id="trim-scroll-slider" type="range" min="0" max="100" step="0.1" value="0" class="studio-slider flex-1" />
+                <span id="trim-total-time" class="text-[10px] font-mono text-white/55 w-9 text-right shrink-0">00:00</span>
+              </div>
+            </div>
+
+            <div class="pt-1 border-t border-white/5 space-y-2">
+              <label class="flex items-center justify-between gap-3 cursor-pointer text-xs text-white/80 px-1">
+                <span>Prepare 1-click downloadable video while playing</span>
+                <input id="chk-prepare-video" type="checkbox" checked class="accent-pink-300 w-4 h-4 rounded cursor-pointer" />
+              </label>
+
+              <label class="flex items-center justify-between gap-3 cursor-pointer text-xs text-white/65 px-1">
+                <span>Auto-download video when bloom completes</span>
+                <input id="chk-auto-download" type="checkbox" class="accent-pink-300 w-4 h-4 rounded cursor-pointer" />
+              </label>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full py-3 rounded-2xl text-sm font-semibold tracking-wide text-black bg-gradient-to-r from-pink-300 via-rose-200 to-pink-300 hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-pink-500/25"
+          >
+            Bloom for Them
+          </button>
+        </form>
+      </div>
+
+      <!-- RECIPIENT / SHARED GIFT MODE (?to=Name): Pure Reveal, Zero Edit Options -->
+      <div id="curtain-recipient" class="hidden flex-col items-center text-center py-4">
+        <span class="text-[10px] tracking-[0.35em] uppercase text-pink-200/70 mb-2">A GIFT FOR YOU</span>
+        <h2 id="recipient-heading" class="font-display italic text-3xl sm:text-5xl text-white/95 mb-2 tracking-wide">A rose woven for You</h2>
+        <p id="recipient-sender" class="text-xs tracking-[0.22em] uppercase text-pink-200/70 mb-7 hidden"></p>
+
+        <button
+          id="btn-open-rose"
+          class="w-full max-w-xs py-3.5 rounded-2xl text-sm font-semibold tracking-wide text-black bg-gradient-to-r from-pink-300 via-rose-200 to-pink-300 hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-pink-500/30"
+        >
+          Open Your Rose
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cinema Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#030205] transition-opacity duration-700">
+    <div class="relative flex flex-col items-center gap-4 px-6 text-center">
+      <div class="text-xs tracking-[0.35em] uppercase text-pink-200/70">ISHQ • Botanical Typography</div>
+      <div class="font-display text-3xl sm:text-4xl italic text-white/95 tracking-wide">Sculpting 55,000 Words...</div>
+      <div class="w-56 sm:w-72 h-1 bg-white/10 rounded-full overflow-hidden mt-1">
+        <div id="loading-bar" class="h-full bg-gradient-to-r from-pink-400 via-rose-200 to-pink-300 w-0 transition-all duration-300"></div>
+      </div>
+      <div id="loading-status" class="text-[11px] font-mono text-white/50">Loading Urdu, Hindi &amp; English Fonts (0%)</div>
+    </div>
+  </div>
+
+  <!-- Top-Left Minimalist Title & Live Act Indicator -->
+  <div id="hud-top-left" class="fixed top-4 left-4 z-20 flex flex-col gap-1.5 hud-fade">
+    <div class="flex items-center gap-2.5">
+      <span class="w-2 h-2 rounded-full bg-pink-300 shadow-[0_0_10px_#f9a8d4]"></span>
+      <h1 class="text-xs sm:text-sm font-medium tracking-[0.22em] uppercase text-white/90">
+        ISHQ <span class="text-pink-300/70 mx-1">•</span> <span id="hud-flower-title">ROSE BLOOM</span>
+      </h1>
+    </div>
+    <div class="flex items-center gap-2 pl-4">
+      <span id="live-act-badge" class="glass-panel px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium text-pink-200/90 tracking-wide">
+        Act 1 — Whispering Cosmos
+      </span>
+    </div>
+  </div>
+
+  <!-- Top-Right Minimal Presentation Controls -->
+  <div class="fixed top-4 right-4 z-30 flex items-center gap-2">
+    <button
+      id="btn-resume-cinema"
+      class="hidden glass-panel px-3 py-1.5 rounded-full text-[11px] font-medium text-pink-200 hover:bg-white/10 transition flex items-center gap-1.5 border border-pink-300/30"
+    >
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+      </svg>
+      <span>Resume Cinema</span>
+    </button>
+
+    <button
+      id="btn-clean-mode"
+      class="glass-panel p-2 rounded-full text-white/75 hover:text-white hover:bg-white/10 transition"
+      title="Clean Mode (Press H)"
+      aria-label="Toggle Clean Mode"
+    >
+      <svg id="icon-eye-open" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+      <svg id="icon-eye-closed" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- Bottom-Center Minimal Presentation Dock -->
+  <div id="hud-bottom" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[95vw] max-w-3xl hud-fade">
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-col gap-2">
+      <!-- Row 1: Play, Replay, Timeline, Optional Audio Mute, 1-Click Download, Creator Share & Setup -->
+      <div class="flex items-center gap-2">
+        <button id="btn-play-pause" class="w-8 h-8 shrink-0 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Play / Pause (Space)">
+          <svg id="icon-pause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <svg id="icon-play" class="w-3.5 h-3.5 hidden ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        </button>
+
+        <button id="btn-replay" class="w-8 h-8 shrink-0 rounded-full bg-white/5 hover:bg-white/15 text-white/80 hover:text-white flex items-center justify-center transition" title="Replay from Start">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+        <div class="flex-1 flex items-center gap-2.5">
+          <input id="timeline-scrubber" type="range" min="0" max="38" step="0.02" value="0" class="studio-slider w-full" />
+          <span id="time-display" class="text-[11px] font-mono text-white/60 w-11 text-right shrink-0">00.0s</span>
+        </div>
+
+        <!-- Mute/Unmute (Shown ONLY if user uploaded their own audio file) -->
+        <button id="btn-audio-toggle" class="hidden w-8 h-8 shrink-0 rounded-full bg-white/5 hover:bg-white/15 text-pink-200 items-center justify-center transition" title="Mute / Unmute Uploaded Audio">
+          <svg id="icon-audio-on" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="icon-audio-off" class="w-3.5 h-3.5 hidden text-white/50" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+
+        <!-- 1-Click Instant Download Video Button -->
+        <button id="btn-download-video" class="px-3 h-8 shrink-0 rounded-full bg-rose-400/20 hover:bg-rose-400/35 border border-rose-300/40 text-rose-100 text-[11px] font-medium flex items-center gap-1.5 transition" title="Download Complete Personalized Video">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span id="download-btn-label" class="whitespace-nowrap">Download Video</span>
+        </button>
+
+        <!-- Creator-Only: Share Gift Link (Hidden for Gift Recipients) -->
+        <button id="btn-share-link" class="px-2.5 h-8 shrink-0 rounded-full bg-pink-300/15 hover:bg-pink-300/25 border border-pink-300/30 text-pink-100 text-[11px] font-medium flex items-center gap-1.5 transition" title="Copy Gift Link (Recipient cannot edit)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+          <span class="hidden sm:inline">Share Gift</span>
+        </button>
+
+        <!-- Creator-Only: Back to Setup Panel (Hidden for Gift Recipients) -->
+        <button id="btn-edit-setup" class="px-2.5 h-8 shrink-0 rounded-full bg-white/5 hover:bg-white/15 text-white/80 hover:text-white text-[11px] font-medium flex items-center gap-1 transition" title="Return to Setup Panel">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+          </svg>
+          <span class="hidden sm:inline">Setup</span>
+        </button>
+      </div>
+
+      <!-- Row 2: 5 Act Jump Pills -->
+      <div class="flex flex-wrap items-center justify-center sm:justify-between gap-1.5 pt-1 border-t border-white/5">
+        <div class="flex flex-wrap items-center justify-center gap-1">
+          <button data-act="0" class="act-pill act-pill-active px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium text-white/70 hover:text-white bg-white/5 hover:bg-white/15 border border-transparent transition">1. Cosmos</button>
+          <button data-act="1" class="act-pill px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium text-white/70 hover:text-white bg-white/5 hover:bg-white/15 border border-transparent transition">2. Swarm</button>
+          <button data-act="2" class="act-pill px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium text-white/70 hover:text-white bg-white/5 hover:bg-white/15 border border-transparent transition">3. Bloom</button>
+          <button data-act="3" class="act-pill px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium text-white/70 hover:text-white bg-white/5 hover:bg-white/15 border border-transparent transition">4. Macro Zoom</button>
+          <button data-act="4" class="act-pill px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium text-white/70 hover:text-white bg-white/5 hover:bg-white/15 border border-transparent transition">5. Finale</button>
+        </div>
+        <span class="hidden md:inline text-[10px] text-white/40 tracking-wide">Drag to Orbit • Scroll to Zoom • H for Clean Mode</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Three.js Cinema Application -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // =========================================================================
+    // 1. CORE CONFIGURATION, PALETTES & SHARED STATE
+    // =========================================================================
+    const SEQUENCE_DURATION = 38.0;
+    const FLOOR_Y = -3.75;
+
+    const FLOWER_CONFIGS = {
+      rose:  { label: 'Rose',  petalCount: 52 },
+      tulip: { label: 'Tulip', petalCount: 6  },
+      lotus: { label: 'Lotus', petalCount: 30 },
+      lily:  { label: 'Lily',  petalCount: 6  }
+    };
+
+    const PALETTES = {
+      blush: {
+        inner:    new THREE.Color('#ff8fb1'),
+        mid:      new THREE.Color('#ffc4d9'),
+        outer:    new THREE.Color('#ffe2ee'),
+        rim:      new THREE.Color('#fff5f9'),
+        stem:     new THREE.Color('#47a86b'),
+        leaf:     new THREE.Color('#64cc84'),
+        gold:     new THREE.Color('#ffe08c'),
+        coreDark: new THREE.Color('#3a0c1d'),
+        coreMid:  new THREE.Color('#8a2c4d')
+      },
+      crimson: {
+        inner:    new THREE.Color('#b80f30'),
+        mid:      new THREE.Color('#e62e52'),
+        outer:    new THREE.Color('#ff6987'),
+        rim:      new THREE.Color('#ffc9d4'),
+        stem:     new THREE.Color('#3a8c57'),
+        leaf:     new THREE.Color('#52b372'),
+        gold:     new THREE.Color('#ffd873'),
+        coreDark: new THREE.Color('#24020a'),
+        coreMid:  new THREE.Color('#6b091f')
+      },
+      rosegold: {
+        inner:    new THREE.Color('#d98773'),
+        mid:      new THREE.Color('#f2b6a0'),
+        outer:    new THREE.Color('#ffe0cc'),
+        rim:      new THREE.Color('#fff6ed'),
+        stem:     new THREE.Color('#5a9c72'),
+        leaf:     new THREE.Color('#78bd90'),
+        gold:     new THREE.Color('#ffdf91'),
+        coreDark: new THREE.Color('#381812'),
+        coreMid:  new THREE.Color('#804235')
+      },
+      ivory: {
+        inner:    new THREE.Color('#d9c8d0'),
+        mid:      new THREE.Color('#f2e9ed'),
+        outer:    new THREE.Color('#ffffff'),
+        rim:      new THREE.Color('#ffffff'),
+        stem:     new THREE.Color('#529e73'),
+        leaf:     new THREE.Color('#74c295'),
+        gold:     new THREE.Color('#ffe599'),
+        coreDark: new THREE.Color('#2b2229'),
+        coreMid:  new THREE.Color('#695863')
+      },
+      lavender: {
+        inner:    new THREE.Color('#9666d9'),
+        mid:      new THREE.Color('#c79eff'),
+        outer:    new THREE.Color('#e8d4ff'),
+        rim:      new THREE.Color('#f7f0ff'),
+        stem:     new THREE.Color('#4a9c7a'),
+        leaf:     new THREE.Color('#6ac49d'),
+        gold:     new THREE.Color('#ffe399'),
+        coreDark: new THREE.Color('#1f0d36'),
+        coreMid:  new THREE.Color('#552e87')
+      }
+    };
+
+    let activePaletteKey = 'blush';
+    let targetPalette = PALETTES.blush;
+    const activeColors = {
+      inner:    PALETTES.blush.inner.clone(),
+      mid:      PALETTES.blush.mid.clone(),
+      outer:    PALETTES.blush.outer.clone(),
+      rim:      PALETTES.blush.rim.clone(),
+      stem:     PALETTES.blush.stem.clone(),
+      leaf:     PALETTES.blush.leaf.clone(),
+      gold:     PALETTES.blush.gold.clone(),
+      coreDark: PALETTES.blush.coreDark.clone(),
+      coreMid:  PALETTES.blush.coreMid.clone()
+    };
+
+    let activeFlowerType = 'rose';
+    let builtFlowerType = null;
+    let activeDensity = 55000;
+    let builtDensity = 0;
+    let activeLovedName = '';
+    let activeSenderName = '';
+    let activeLangMix = 'default';
+    let activeCustomWords = [];
+    let prepareVideoOnPlay = true;
+    let autoDownloadOnFinish = false;
+    let isRecipientMode = false;
+    let curtainActive = true;
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, CAMERA, RENDERER, ORBITCONTROLS & BLOOM PIPELINE
+    // =========================================================================
+    const container = document.getElementById('webgl-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#030205');
+    scene.fog = new THREE.FogExp2('#030205', 0.018);
+
+    const camera = new THREE.PerspectiveCamera(
+      42,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      160
+    );
+    camera.position.set(0.0, 1.9, 12.6);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.enablePan = false;
+    controls.minDistance = 1.85;
+    controls.maxDistance = 22.0;
+    controls.maxPolarAngle = Math.PI * 0.62;
+    controls.target.set(0.0, 1.5, 0.0);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.32,
+      0.55,
+      0.72
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // =========================================================================
+    // 3. POETIC URDU / HINDI / ENGLISH PHRASE WEAVER & 4K 8x8 SQUARE ATLAS
+    // =========================================================================
+    const PHRASE_POOLS = {
+      english: [
+        'I love you',
+        'Forever yours',
+        'My whole heart',
+        'Always & forever',
+        'You are my peace',
+        'My favorite soul',
+        'Endlessly yours',
+        'Every heartbeat',
+        'Only you',
+        'My safe place',
+        'In every lifetime',
+        'Written in stars',
+        'Soulmate',
+        'Truly yours',
+        'My sweetest home',
+        'Purest love'
+      ],
+      urdu: [
+        'تم سے محبت ہے',
+        'میرا سکون تم ہو',
+        'دل کی ہر دعا تم ہو',
+        'صرف تم',
+        'ہمیشہ تمہارا',
+        'جانِ من',
+        'محبت بے پناہ',
+        'تم میری دنیا ہو',
+        'Tum mera sukoon ho',
+        'Sirf tumse ishq hai',
+        'Har dua mein tum',
+        'Dil ka qarar ho tum',
+        'Meri har khushi tum',
+        'Ishq-e-jaavedan',
+        'Be-inteha mohabbat',
+        'Tum hi meri manzil'
+      ],
+      hindi: [
+        'मैं तुमसे प्यार करता हूँ',
+        'तुम ही मेरा सुकून हो',
+        'मेरा हर पल तुम्हारा',
+        'सिर्फ़ तुम',
+        'तुम मेरी दुनिया हो',
+        'दिल की धड़कन हो तुम',
+        'हमेशा साथ तुम्हारे',
+        'बेइंतहा मोहब्बत',
+        'Tum hi meri zindagi',
+        'Dil mein bas tum ho',
+        'Mera pyaar sirf tum',
+        'Har saans pe tera naam',
+        'Sadaa tumhara',
+        'Khamosh sa ishq',
+        'Tera saath chahiye',
+        'Tumse hi sab kuch'
+      ],
+      global: [
+        'Je t’aime',
+        'Ti amo',
+        'Te quiero',
+        'Kocham cię',
+        'Ich liebe dich',
+        '사랑해',
+        '愛してる',
+        'أحبك',
+        'Eu te amo',
+        'Σ’ αγαπώ',
+        'Seni seviyorum',
+        'Ik hou van jou'
+      ]
+    };
+
+    function buildPersonalizedLines(name) {
+      const n = (name || '').trim();
+      if (!n) return [];
+      return {
+        english: [
+          `I love you, ${n}`,
+          `Forever yours, ${n}`,
+          `${n}, my heart`,
+          `Only you, ${n}`,
+          `${n}, my peace`,
+          `Always ${n}`
+        ],
+        urdu: [
+          `${n}، تم سے محبت ہے`,
+          `${n} میرا سکون ہے`,
+          `ہر دعا میں ${n}`,
+          `${n}, tum mera sukoon ho`,
+          `Har dua mein ${n}`,
+          `Dil ka qarar, ${n}`
+        ],
+        hindi: [
+          `${n}, तुम मेरी दुनिया हो`,
+          `हर पल सिर्फ़ ${n}`,
+          `${n}, मेरा सुकून`,
+          `Mera pyaar, ${n}`,
+          `Sirf ${n} ke liye`,
+          `Dil ki dhadkan, ${n}`
+        ]
+      };
+    }
+
+    function buildWeightedPhrases(mode = 'default', customList = null, lovedName = '') {
+      const result = [];
+      const cleanCustom = Array.isArray(customList)
+        ? customList.map((s) => s.trim()).filter(Boolean)
+        : [];
+
+      if (mode === 'custom' && cleanCustom.length > 0) {
+        const personal = lovedName ? [
+          lovedName,
+          `For ${lovedName}`,
+          `${lovedName}, always`,
+          `I love you, ${lovedName}`
+        ] : [];
+        const combined = [...cleanCustom, ...personal];
+        for (let i = 0; i < 64; i++) {
+          result.push(combined[i % combined.length]);
+        }
+        return result;
+      }
+
+      const pLines = buildPersonalizedLines(lovedName);
+      const enPool = [...(pLines.english || []), ...PHRASE_POOLS.english];
+      const urPool = [...(pLines.urdu || []), ...PHRASE_POOLS.urdu];
+      const hiPool = [...(pLines.hindi || []), ...PHRASE_POOLS.hindi];
+      const glPool = [...PHRASE_POOLS.global];
+
+      let weights;
+      if (mode === 'urdu') {
+        weights = { ur: 48, en: 10, hi: 6, gl: 0 };
+      } else if (mode === 'hindi') {
+        weights = { hi: 48, en: 10, ur: 6, gl: 0 };
+      } else if (mode === 'english') {
+        weights = { en: 64, ur: 0, hi: 0, gl: 0 };
+      } else if (mode === 'global') {
+        weights = { en: 18, ur: 14, hi: 14, gl: 18 };
+      } else {
+        // Default: ~85% Urdu, English & Hindi dominant with subtle global poetry
+        weights = { en: 19, ur: 19, hi: 18, gl: 8 };
+      }
+
+      const pick = (pool, count) => {
+        for (let i = 0; i < count; i++) {
+          result.push(pool[i % pool.length]);
+        }
+      };
+
+      pick(enPool, weights.en);
+      pick(urPool, weights.ur);
+      pick(hiPool, weights.hi);
+      pick(glPool, weights.gl);
+
+      // Interleave deterministically so every petal gets balanced Urdu, Hindi & English
+      const interleaved = [];
+      const stride = 7;
+      for (let i = 0; i < 64; i++) {
+        interleaved.push(result[(i * stride) % result.length]);
+      }
+      return interleaved;
+    }
+
+    function detectScriptFont(text) {
+      if (/[\u0600-\u06FF]/.test(text)) {
+        return { family: '"Noto Nastaliq Urdu", serif', weight: '600', scale: 0.78, yOffset: -0.04 };
+      }
+      if (/[\u0900-\u097F]/.test(text)) {
+        return { family: '"Noto Sans Devanagari", sans-serif', weight: '500', scale: 0.90, yOffset: 0.02 };
+      }
+      if (/[\uAC00-\uD7AF\u3040-\u30FF\u4E00-\u9FFF]/.test(text)) {
+        return { family: '"Plus Jakarta Sans", sans-serif', weight: '500', scale: 0.92, yOffset: 0.0 };
+      }
+      return { family: '"Cormorant Garamond", Georgia, serif', weight: '600', scale: 1.04, yOffset: 0.0 };
+    }
+
+    function wrapPhraseIntoLines(ctx, text, maxWidth) {
+      if (ctx.measureText(text).width <= maxWidth) return [text];
+      const words = text.split(/\s+/).filter(Boolean);
+      if (words.length <= 1) return [text];
+      let bestSplit = 1;
+      let bestDiff = Infinity;
+      for (let i = 1; i < words.length; i++) {
+        const l1 = words.slice(0, i).join(' ');
+        const l2 = words.slice(i).join(' ');
+        const diff = Math.abs(ctx.measureText(l1).width - ctx.measureText(l2).width);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestSplit = i;
+        }
+      }
+      return [words.slice(0, bestSplit).join(' '), words.slice(bestSplit).join(' ')];
+    }
+
+    function createMultilingualAtlas(phrases64, maxTexSize = 4096, maxAniso = 8) {
+      const size = maxTexSize >= 4096 ? 4096 : 2048;
+      const cols = 8;
+      const rows = 8;
+      const cell = size / cols;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, size, size);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let idx = 0; idx < 64; idx++) {
+        const text = (phrases64[idx] || 'I love you').trim();
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const cx = col * cell + cell * 0.5;
+        const cy = row * cell + cell * 0.5;
+
+        const fontMeta = detectScriptFont(text);
+        const padX = cell * 0.86;
+        let fontSize = Math.round(cell * 0.21 * fontMeta.scale);
+        ctx.font = `${fontMeta.weight} ${fontSize}px ${fontMeta.family}`;
+
+        const lines = wrapPhraseIntoLines(ctx, text, padX);
+        // Auto-fit strictly inside the 1:1 square cell with generous margins so nothing clips or stretches
+        while (fontSize > cell * 0.075) {
+          ctx.font = `${fontMeta.weight} ${fontSize}px ${fontMeta.family}`;
+          const widest = Math.max(...lines.map((ln) => ctx.measureText(ln).width));
+          const totalH = lines.length * fontSize * 1.45;
+          if (widest <= padX && totalH <= cell * 0.74) break;
+          fontSize -= 2;
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(col * cell + 4, row * cell + 4, cell - 8, cell - 8);
+        ctx.clip();
+
+        ctx.font = `${fontMeta.weight} ${fontSize}px ${fontMeta.family}`;
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.35)';
+        ctx.shadowBlur = Math.max(2, cell * 0.015);
+
+        const lineH = fontSize * (fontMeta.family.includes('Nastaliq') ? 1.75 : 1.24);
+        const startY = cy + cell * fontMeta.yOffset - ((lines.length - 1) * lineH) * 0.5;
+        lines.forEach((ln, li) => {
+          ctx.fillText(ln, cx, startY + li * lineH);
+        });
+        ctx.restore();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = Math.min(8, maxAniso || 4);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    let currentAtlas = null;
+    function applyAtlasPhrases(phrases64) {
+      const nextAtlas = createMultilingualAtlas(
+        phrases64,
+        renderer.capabilities.maxTextureSize,
+        renderer.capabilities.getMaxAnisotropy()
+      );
+      if (currentAtlas) currentAtlas.dispose();
+      currentAtlas = nextAtlas;
+      if (roseMat) roseMat.uniforms.uAtlas.value = currentAtlas;
+      if (reflectionMat) reflectionMat.uniforms.uAtlas.value = currentAtlas;
+      if (heroWordsMat) heroWordsMat.uniforms.uAtlas.value = currentAtlas;
+    }
+
+    // =========================================================================
+    // 4. SCULPTED 3D BOTANICAL PARAMETRICS (ROSE, TULIP, LOTUS, LILY)
+    // =========================================================================
+    function createRng(seed = 1337) {
+      let s = seed >>> 0;
+      return () => {
+        s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    // Shared curved botanical stem spine
+    function evalStemSpine(t, flowerType, out) {
+      const hTop = flowerType === 'lotus' ? 1.55 : (flowerType === 'lily' ? 1.85 : 1.75);
+      const hBot = FLOOR_Y + 0.02;
+      const y = THREE.MathUtils.lerp(hBot, hTop, t);
+      const bend = flowerType === 'lotus' ? 0.14 : (flowerType === 'tulip' ? 0.20 : 0.24);
+      const x = Math.sin(t * Math.PI * 1.15 - 0.35) * bend * (1.0 - t * 0.35);
+      const z = Math.cos(t * Math.PI * 0.9) * (bend * 0.32) * (1.0 - t * 0.4);
+      return out.set(x, y, z);
+    }
+
+    // Shared analytical normal via finite differences
+    function computeSurfacePointAndNormal(evalFn, u, v, outPos, outNorm) {
+      const eps = 0.008;
+      const u0 = Math.max(0.0, u - eps);
+      const u1 = Math.min(1.0, u + eps);
+      const v0 = Math.max(0.0, v - eps);
+      const v1 = Math.min(1.0, v + eps);
+
+      const p  = new THREE.Vector3();
+      const pu0 = new THREE.Vector3();
+      const pu1 = new THREE.Vector3();
+      const pv0 = new THREE.Vector3();
+      const pv1 = new THREE.Vector3();
+
+      evalFn(u, v, p);
+      evalFn(u0, v, pu0);
+      evalFn(u1, v, pu1);
+      evalFn(u, v0, pv0);
+      evalFn(u, v1, pv1);
+
+      const dU = pu1.sub(pu0);
+      const dV = pv1.sub(pv0);
+      outPos.copy(p);
+      outNorm.crossVectors(dU, dV);
+      if (outNorm.lengthSq() < 1e-8) {
+        outNorm.set(0, 1, 0);
+      } else {
+        outNorm.normalize();
+      }
+    }
+
+    // --- FLOWER 1: 52-PETAL GOLDEN-ANGLE SCULPTED GARDEN ROSE ---
+    function evalRosePetal(petalIdx, totalPetals, u, v, isOpen, out) {
+      const goldenAngle = 2.399963229728653;
+      const layer = petalIdx / Math.max(1, totalPetals - 1);
+      const az = petalIdx * goldenAngle;
+      const s = (u - 0.5) * 2.0; // -1 .. +1 across width
+
+      // Rose petal silhouette: narrow anchored base, plush rounded upper lobes, soft central notch
+      const widthEnv = Math.pow(Math.sin(Math.pow(v, 0.72) * Math.PI * 0.94), 0.78);
+      const halfSpan = (0.34 + layer * 0.58) * (isOpen ? 1.15 : 0.74);
+      const petalLen = (1.05 + Math.pow(layer, 0.85) * 1.68) * (isOpen ? 1.06 : 0.90);
+
+      // Opening tilt angle: tightly wrapped teardrop bud vs lush unfurled garden rose
+      const budTilt = 0.08 + Math.pow(layer, 1.35) * 0.30;
+      const openTilt = 0.14 + Math.pow(layer, 0.86) * 1.18;
+      const baseTilt = isOpen ? openTilt : budTilt;
+
+      // S-curve longitudinal profile with gracefully recurved outer lip
+      const cupBell = Math.sin(v * Math.PI) * (isOpen ? 0.32 + layer * 0.16 : 0.24);
+      const recurve = isOpen
+        ? Math.pow(Math.max(0, v - 0.52) / 0.48, 2.2) * (0.28 + layer * 0.65)
+        : -Math.pow(v, 2.0) * (0.22 + (1.0 - layer) * 0.18);
+
+      const radialBase = 0.08 + Math.pow(layer, 1.18) * (isOpen ? 0.66 : 0.34);
+      const rAlong = v * petalLen;
+      const theta = baseTilt + recurve * 0.68;
+
+      let rLocal = radialBase + Math.sin(theta) * rAlong + cupBell * (1.0 - s * s * 0.65);
+      let yLocal = 1.62 + Math.cos(theta) * rAlong - Math.pow(layer, 1.4) * (isOpen ? 0.28 : 0.08);
+
+      // Transverse spoon cupping + curled upper corners
+      const tipCurl = isOpen ? Math.pow(v, 2.4) * Math.pow(Math.abs(s), 1.8) * (0.18 + layer * 0.26) : 0.0;
+      const cupDepth = (1.0 - s * s) * (0.14 + layer * 0.10) * Math.sin(v * Math.PI);
+      rLocal += cupDepth + tipCurl;
+      yLocal -= tipCurl * 0.38;
+
+      // Delicate central rim ruffle
+      const rimWave = Math.sin(s * Math.PI * 1.5 + petalIdx * 1.7) * 0.045 * Math.pow(v, 2.5) * (isOpen ? 1.0 : 0.25);
+      yLocal += rimWave;
+
+      const wrapAngle = az + s * halfSpan * widthEnv * (0.72 + (1.0 - layer) * 0.45);
+      const finalR = Math.max(0.03, rLocal);
+      return out.set(Math.cos(wrapAngle) * finalR, yLocal, Math.sin(wrapAngle) * finalR);
+    }
+
+    // --- FLOWER 2: 6-PETAL CHALICE TULIP ---
+    function evalTulipPetal(petalIdx, totalPetals, u, v, isOpen, out) {
+      const isOuter = petalIdx >= 3;
+      const ringIdx = petalIdx % 3;
+      const az = (ringIdx * (Math.PI * 2 / 3)) + (isOuter ? Math.PI / 3 : 0.0);
+      const s = (u - 0.5) * 2.0;
+
+      // Plump tulip oval blade with softly pointed apex
+      const widthEnv = Math.sin(Math.pow(v, 0.78) * Math.PI);
+      const halfSpan = (isOuter ? 0.76 : 0.70) * (isOpen ? 1.05 : 0.86);
+      const petalLen = isOuter ? 2.55 : 2.48;
+
+      const belly = Math.sin(v * Math.PI) * (isOpen ? 0.92 : 0.64);
+      const mouthFlare = isOpen
+        ? Math.pow(v, 1.45) * (isOuter ? 1.28 : 0.88)
+        : Math.pow(v, 1.2) * (isOuter ? 0.24 : 0.14) - Math.pow(v, 3.0) * 0.34;
+
+      const rBase = isOuter ? 0.22 : 0.14;
+      const spoon = (1.0 - s * s) * 0.26 * Math.sin(v * Math.PI);
+      const rLocal = rBase + belly + mouthFlare + spoon;
+      const yLocal = 1.62 + Math.sin(v * Math.PI * 0.58) * petalLen * (isOpen ? 0.92 : 1.04) - (isOpen ? Math.pow(v, 2.5) * (isOuter ? 0.35 : 0.16) : 0.0);
+
+      const angle = az + s * halfSpan * widthEnv;
+      return out.set(Math.cos(angle) * rLocal, yLocal, Math.sin(angle) * rLocal);
+    }
+
+    // --- FLOWER 3: 30-PETAL SACRED LOTUS ---
+    function evalLotusPetal(petalIdx, totalPetals, u, v, isOpen, out) {
+      const layer = petalIdx / Math.max(1, totalPetals - 1);
+      const tier = Math.min(3, Math.floor(layer * 4));
+      const tierFrac = tier / 3;
+      const az = petalIdx * 2.399963229728653;
+      const s = (u - 0.5) * 2.0;
+
+      // Pointed boat-shaped lotus petal
+      const widthEnv = Math.pow(Math.sin(v * Math.PI), 0.72) * (1.0 - Math.pow(v, 3.2) * 0.45);
+      const halfSpan = (0.38 + tierFrac * 0.16) * (isOpen ? 1.0 : 0.72);
+      const petalLen = 1.55 + tierFrac * 1.15;
+
+      const budTilt = 0.18 + tierFrac * 0.26;
+      const openTilt = 0.38 + tierFrac * 0.92;
+      const tilt = isOpen ? openTilt : budTilt;
+
+      const boatCup = (1.0 - s * s) * 0.24 * Math.sin(v * Math.PI);
+      const tipLift = Math.pow(v, 2.6) * (isOpen ? 0.22 : -0.25);
+
+      const rAlong = v * petalLen;
+      const rLocal = 0.32 + tierFrac * 0.30 + Math.sin(tilt) * rAlong + boatCup;
+      const yLocal = 1.48 + Math.cos(tilt) * rAlong + tipLift - tierFrac * (isOpen ? 0.18 : 0.04);
+
+      const angle = az + s * halfSpan * widthEnv;
+      return out.set(Math.cos(angle) * rLocal, yLocal, Math.sin(angle) * rLocal);
+    }
+
+    // --- FLOWER 4: 6-TEPAL STARGAZER LILY ---
+    function evalLilyPetal(petalIdx, totalPetals, u, v, isOpen, out) {
+      const isOuter = petalIdx >= 3;
+      const ringIdx = petalIdx % 3;
+      const az = (ringIdx * (Math.PI * 2 / 3)) + (isOuter ? Math.PI / 3 : 0.0);
+      const s = (u - 0.5) * 2.0;
+
+      // Long tapering lance-shaped trumpet tepal with ruffled margins
+      const widthEnv = Math.pow(Math.sin(Math.pow(v, 0.75) * Math.PI), 0.85);
+      const halfSpan = (isOuter ? 0.44 : 0.52) * (isOpen ? 1.05 : 0.65);
+      const petalLen = isOuter ? 3.05 : 2.95;
+
+      const throatTilt = isOpen ? (0.30 + Math.pow(v, 1.35) * (isOuter ? 1.42 : 1.24)) : (0.14 + Math.pow(v, 1.6) * 0.22);
+      const rAlong = v * petalLen;
+
+      // Dramatic recurved star-burst tips when open
+      const recurveDrop = isOpen ? Math.pow(Math.max(0, v - 0.55) / 0.45, 2.1) * (isOuter ? 1.05 : 0.82) : 0.0;
+      const midribKeel = (1.0 - Math.abs(s)) * 0.14 * Math.sin(v * Math.PI);
+      const ruffle = isOpen ? Math.sin(v * 18.0 + petalIdx) * 0.075 * Math.pow(Math.abs(s), 1.6) * Math.sin(v * Math.PI) : 0.0;
+
+      const rLocal = 0.10 + Math.sin(Math.min(1.52, throatTilt)) * rAlong + midribKeel;
+      const yLocal = 1.72 + Math.cos(Math.min(1.52, throatTilt)) * rAlong - recurveDrop + ruffle;
+
+      const angle = az + s * halfSpan * widthEnv;
+      return out.set(Math.cos(angle) * rLocal, yLocal, Math.sin(angle) * rLocal);
+    }
+
+    function evalFlowerPetal(flowerType, petalIdx, totalPetals, u, v, isOpen, out) {
+      if (flowerType === 'tulip') return evalTulipPetal(petalIdx, totalPetals, u, v, isOpen, out);
+      if (flowerType === 'lotus') return evalLotusPetal(petalIdx, totalPetals, u, v, isOpen, out);
+      if (flowerType === 'lily')  return evalLilyPetal(petalIdx, totalPetals, u, v, isOpen, out);
+      return evalRosePetal(petalIdx, totalPetals, u, v, isOpen, out);
+    }
+
+    // Calyx sepals (Rose & Lily base)
+    function evalSepal(sepalIdx, u, v, isOpen, out) {
+      const az = sepalIdx * (Math.PI * 2 / 5) + 0.35;
+      const s = (u - 0.5) * 2.0;
+      const w = Math.sin(v * Math.PI) * (1.0 - v * 0.45) * 0.26;
+      const len = 1.15;
+      const tilt = isOpen ? (1.15 + v * 1.15) : (0.35 + v * 0.32);
+      const r = 0.22 + Math.sin(tilt) * v * len;
+      const y = 1.66 + Math.cos(tilt) * v * len;
+      const ang = az + s * w;
+      return out.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+    }
+
+    // Botanical leaves customized per flower type
+    function evalFlowerLeaf(flowerType, leafIdx, u, v, out) {
+      const s = (u - 0.5) * 2.0;
+      const spine = new THREE.Vector3();
+
+      if (flowerType === 'lotus') {
+        // Broad floating lotus pads near the dark obsidian mirror floor
+        const padAz = leafIdx === 0 ? 0.55 : 3.75;
+        const padDist = leafIdx === 0 ? 1.85 : 1.55;
+        const padRad = leafIdx === 0 ? 1.38 : 1.15;
+        const theta = u * Math.PI * 1.88 + padAz + 0.22; // Iconic V-notch
+        const rad = Math.sqrt(v) * padRad;
+        const ripple = Math.sin(theta * 5.0) * 0.045 * v + v * v * 0.14;
+        return out.set(
+          Math.cos(padAz) * padDist + Math.cos(theta) * rad,
+          FLOOR_Y + 0.22 + ripple,
+          Math.sin(padAz) * padDist + Math.sin(theta) * rad
+        );
+      }
+
+      if (flowerType === 'tulip') {
+        // Long sweeping upward-curving tulip leaves sheathing the lower stem
+        const tAttach = 0.16 + leafIdx * 0.09;
+        evalStemSpine(tAttach, flowerType, spine);
+        const az = leafIdx * 2.15 + 0.6;
+        const len = 3.25 - leafIdx * 0.32;
+        const width = Math.sin(Math.pow(v, 0.7) * Math.PI) * 0.48;
+        const archOut = Math.pow(v, 1.35) * 1.25;
+        const riseY = Math.sin(v * Math.PI * 0.62) * len;
+        const cup = Math.abs(s) * 0.14 * Math.sin(v * Math.PI);
+        const dirX = Math.cos(az), dirZ = Math.sin(az);
+        const tanX = -dirZ, tanZ = dirX;
+        return out.set(
+          spine.x + dirX * (0.11 + archOut) + tanX * (s * width),
+          spine.y + riseY - cup,
+          spine.z + dirZ * (0.11 + archOut) + tanZ * (s * width)
+        );
+      }
+
+      if (flowerType === 'lily') {
+        // Whorled slender lance leaves along stem
+        const tAttach = 0.24 + leafIdx * 0.11;
+        evalStemSpine(tAttach, flowerType, spine);
+        const az = leafIdx * 2.35 + 0.4;
+        const len = 1.65 - (leafIdx % 2) * 0.25;
+        const width = Math.sin(Math.pow(v, 0.72) * Math.PI) * 0.22;
+        const arch = Math.pow(v, 1.6) * 0.55;
+        const dirX = Math.cos(az), dirZ = Math.sin(az);
+        const tanX = -dirZ, tanZ = dirX;
+        return out.set(
+          spine.x + dirX * (0.09 + v * len) + tanX * (s * width),
+          spine.y + Math.sin(v * Math.PI * 0.72) * 0.48 - arch,
+          spine.z + dirZ * (0.09 + v * len) + tanZ * (s * width)
+        );
+      }
+
+      // Rose: 4 veined serrated leaves with V-fold midrib
+      const tAttach = 0.28 + leafIdx * 0.14;
+      evalStemSpine(tAttach, flowerType, spine);
+      const az = leafIdx * 2.25 + 0.55;
+      const len = 1.48 - (leafIdx % 2) * 0.18;
+      const serrate = 1.0 + Math.sin(v * 28.0) * 0.045 * Math.sin(v * Math.PI);
+      const width = Math.sin(Math.pow(v, 0.78) * Math.PI) * 0.46 * serrate;
+      const vFold = Math.abs(s) * 0.12 * Math.sin(v * Math.PI);
+      const droop = Math.pow(v, 2.0) * 0.42;
+      const dirX = Math.cos(az), dirZ = Math.sin(az);
+      const tanX = -dirZ, tanZ = dirX;
+
+      return out.set(
+        spine.x + dirX * (0.10 + v * len) + tanX * (s * width),
+        spine.y + v * 0.36 - droop + vFold,
+        spine.z + dirZ * (0.10 + v * len) + tanZ * (s * width)
+      );
+    }
+
+    // Unified spatial-temporal buildOrder so solid velvet core & arriving text words move in exact lockstep
+    function computeBuildOrder(yPos, layerFrac, partType) {
+      const yNorm = THREE.MathUtils.clamp((yPos - FLOOR_Y) / 7.2, 0.0, 1.0);
+      if (partType === 1.0 || partType === 2.0) {
+        return THREE.MathUtils.clamp(yNorm * 0.58, 0.02, 0.65);
+      }
+      if (partType === 3.0) {
+        return 0.45;
+      }
+      return THREE.MathUtils.clamp(0.32 + layerFrac * 0.56 + yNorm * 0.12, 0.22, 0.96);
+    }
+
+    // =========================================================================
+    // 5. SYNCHRONIZED SOLID VELVET CORE & MIRROR REFLECTION
+    // =========================================================================
+    let coreMesh = null;
+    let coreReflectionMesh = null;
+    let coreMat = null;
+    let coreReflectionMat = null;
+
+    const coreVert = /* glsl */ `
+      attribute vec3 aOpenPos;
+      attribute vec3 aBudNorm;
+      attribute vec3 aOpenNorm;
+      attribute float aPetalLayer;
+      attribute float aPartType;
+      attribute float aBuildOrder;
+
+      uniform float uTime;
+      uniform float uAssemble;
+      uniform float uBloom;
+      uniform float uIsReflection;
+      uniform float uFloorY;
+
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      varying float vLayer;
+      varying float vPartType;
+      varying float vReveal;
+      varying float vFadeFloor;
+
+      void main() {
+        vec3 pos = mix(position, aOpenPos, uBloom);
+        vec3 nrm = normalize(mix(aBudNorm, aOpenNorm, uBloom));
+
+        // Subtle organic breathing motion
+        float sway = sin(uTime * 1.05 + pos.y * 0.55) * 0.032 * smoothstep(-3.0, 2.5, pos.y);
+        pos.x += sway;
+        pos.z += cos(uTime * 0.85 + pos.y * 0.45) * 0.022 * smoothstep(-3.0, 2.5, pos.y);
+
+        // Recess core slightly inward along normal so text particles always sit cleanly above velvet
+        pos -= nrm * 0.018;
+
+        // Exact spatial-temporal lockstep reveal behind arriving words
+        float localArrive = smoothstep(aBuildOrder * 0.62, aBuildOrder * 0.62 + 0.36, uAssemble);
+        vReveal = smoothstep(0.68, 1.0, localArrive);
+
+        // Slight inward pull while revealing so it never pops past the words
+        pos = mix(vec3(0.0, pos.y * 0.94, 0.0), pos, 0.86 + 0.14 * vReveal);
+
+        vFadeFloor = 1.0;
+        if (uIsReflection > 0.5) {
+          float distAbove = max(0.0, pos.y - uFloorY);
+          pos.y = uFloorY - distAbove;
+          nrm.y = -nrm.y;
+          vFadeFloor = exp(-distAbove * 0.24) * 0.42;
+        }
+
+        vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+        vNormalW = normalize(mat3(modelMatrix) * nrm);
+        vViewDir = normalize(cameraPosition - worldPos.xyz);
+        vLayer = aPetalLayer;
+        vPartType = aPartType;
+
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `;
+
+    const coreFrag = /* glsl */ `
+      uniform vec3 uColCoreDark;
+      uniform vec3 uColCoreMid;
+      uniform vec3 uColInner;
+      uniform vec3 uColStem;
+      uniform vec3 uColLeaf;
+      uniform vec3 uColGold;
+      uniform float uOpacity;
+      uniform float uIsReflection;
+
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      varying float vLayer;
+      varying float vPartType;
+      varying float vReveal;
+      varying float vFadeFloor;
+
+      void main() {
+        // Prevent any ghost silhouette before words have arrived at this spot
+        if (vReveal < 0.04) discard;
+
+        vec3 N = normalize(vNormalW);
+        if (!gl_FrontFacing) N = -N;
+        vec3 V = normalize(vViewDir);
+
+        vec3 L1 = normalize(vec3(0.55, 0.85, 0.65));
+        vec3 L2 = normalize(vec3(-0.75, 0.35, -0.55));
+        float diff1 = max(dot(N, L1), 0.0);
+        float diff2 = max(dot(N, L2), 0.0) * 0.45;
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+
+        vec3 baseCol;
+        if (vPartType > 2.5) {
+          baseCol = uColGold * 0.55;
+        } else if (vPartType > 1.5) {
+          baseCol = uColLeaf * 0.26;
+        } else if (vPartType > 0.5) {
+          baseCol = uColStem * 0.28;
+        } else {
+          vec3 deep = mix(uColCoreDark, uColCoreMid, vLayer * 0.85);
+          baseCol = mix(deep, uColInner * 0.42, rim * 0.55);
+        }
+
+        vec3 lit = baseCol * (0.45 + diff1 * 0.72 + diff2 * 0.38) + uColInner * rim * 0.14 * (1.0 - step(0.5, vPartType));
+        float alpha = uOpacity * vReveal * vFadeFloor;
+        if (uIsReflection > 0.5) lit *= 0.82;
+
+        gl_FragColor = vec4(lit, alpha);
+      }
+    `;
+
+    function buildVelvetCore() {
+      if (coreMesh) {
+        scene.remove(coreMesh);
+        coreMesh.geometry.dispose();
+        coreMesh = null;
+      }
+      if (coreReflectionMesh) {
+        scene.remove(coreReflectionMesh);
+        coreReflectionMesh.geometry.dispose();
+        coreReflectionMesh = null;
+      }
+      if (coreMat) { coreMat.dispose(); coreMat = null; }
+      if (coreReflectionMat) { coreReflectionMat.dispose(); coreReflectionMat = null; }
+
+      const fType = activeFlowerType;
+      const cfg = FLOWER_CONFIGS[fType] || FLOWER_CONFIGS.rose;
+      const petalCount = cfg.petalCount;
+
+      const budPositions = [];
+      const openPositions = [];
+      const budNormals = [];
+      const openNormals = [];
+      const layers = [];
+      const partTypes = [];
+      const buildOrders = [];
+      const indices = [];
+
+      const pushSurfaceGrid = (uSegs, vSegs, evalBud, evalOpen, layerFrac, partType) => {
+        const baseIndex = budPositions.length / 3;
+        const pB = new THREE.Vector3(), nB = new THREE.Vector3();
+        const pO = new THREE.Vector3(), nO = new THREE.Vector3();
+
+        for (let iv = 0; iv <= vSegs; iv++) {
+          const v = iv / vSegs;
+          for (let iu = 0; iu <= uSegs; iu++) {
+            const u = iu / uSegs;
+            computeSurfacePointAndNormal(evalBud, u, v, pB, nB);
+            computeSurfacePointAndNormal(evalOpen, u, v, pO, nO);
+
+            budPositions.push(pB.x, pB.y, pB.z);
+            openPositions.push(pO.x, pO.y, pO.z);
+            budNormals.push(nB.x, nB.y, nB.z);
+            openNormals.push(nO.x, nO.y, nO.z);
+            layers.push(layerFrac);
+            partTypes.push(partType);
+            buildOrders.push(computeBuildOrder(pB.y, layerFrac, partType));
+          }
+        }
+
+        const rowLen = uSegs + 1;
+        for (let iv = 0; iv < vSegs; iv++) {
+          for (let iu = 0; iu < uSegs; iu++) {
+            const a = baseIndex + iv * rowLen + iu;
+            const b = a + 1;
+            const c = a + rowLen;
+            const d = c + 1;
+            indices.push(a, c, b, b, c, d);
+          }
+        }
+      };
+
+      // 1. Petals velvet core
+      const uSegs = fType === 'rose' ? 10 : 16;
+      const vSegs = fType === 'rose' ? 10 : 16;
+      for (let p = 0; p < petalCount; p++) {
+        const layer = petalCount > 1 ? p / (petalCount - 1) : 0.5;
+        pushSurfaceGrid(
+          uSegs,
+          vSegs,
+          (u, v, out) => evalFlowerPetal(fType, p, petalCount, u, v, false, out),
+          (u, v, out) => evalFlowerPetal(fType, p, petalCount, u, v, true, out),
+          layer,
+          0.0
+        );
+      }
+
+      // 2. Stem cylinder core
+      const stemRadial = 10;
+      const stemHeight = 20;
+      const spineTmp = new THREE.Vector3();
+      pushSurfaceGrid(
+        stemRadial,
+        stemHeight,
+        (u, v, out) => {
+          evalStemSpine(v, fType, spineTmp);
+          const ang = u * Math.PI * 2.0;
+          const rad = (0.095 - v * 0.018) + (v > 0.88 ? Math.pow((v - 0.88) / 0.12, 1.5) * 0.18 : 0.0);
+          return out.set(spineTmp.x + Math.cos(ang) * rad, spineTmp.y, spineTmp.z + Math.sin(ang) * rad);
+        },
+        (u, v, out) => {
+          evalStemSpine(v, fType, spineTmp);
+          const ang = u * Math.PI * 2.0;
+          const rad = (0.095 - v * 0.018) + (v > 0.88 ? Math.pow((v - 0.88) / 0.12, 1.5) * 0.18 : 0.0);
+          return out.set(spineTmp.x + Math.cos(ang) * rad, spineTmp.y, spineTmp.z + Math.sin(ang) * rad);
+        },
+        0.0,
+        1.0
+      );
+
+      // 3. Leaves velvet core
+      const leafCount = fType === 'lotus' ? 2 : (fType === 'tulip' ? 3 : (fType === 'lily' ? 6 : 4));
+      for (let l = 0; l < leafCount; l++) {
+        const lU = fType === 'lotus' ? 22 : 8;
+        const lV = fType === 'lotus' ? 8 : 10;
+        pushSurfaceGrid(
+          lU,
+          lV,
+          (u, v, out) => evalFlowerLeaf(fType, l, u, v, out),
+          (u, v, out) => evalFlowerLeaf(fType, l, u, v, out),
+          0.3,
+          2.0
+        );
+      }
+
+      // 4. Calyx sepals for Rose
+      if (fType === 'rose') {
+        for (let s = 0; s < 5; s++) {
+          pushSurfaceGrid(
+            6,
+            8,
+            (u, v, out) => evalSepal(s, u, v, false, out),
+            (u, v, out) => evalSepal(s, u, v, true, out),
+            0.2,
+            2.0
+          );
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(budPositions, 3));
+      geo.setAttribute('aOpenPos', new THREE.Float32BufferAttribute(openPositions, 3));
+      geo.setAttribute('aBudNorm', new THREE.Float32BufferAttribute(budNormals, 3));
+      geo.setAttribute('aOpenNorm', new THREE.Float32BufferAttribute(openNormals, 3));
+      geo.setAttribute('aPetalLayer', new THREE.Float32BufferAttribute(layers, 1));
+      geo.setAttribute('aPartType', new THREE.Float32BufferAttribute(partTypes, 1));
+      geo.setAttribute('aBuildOrder', new THREE.Float32BufferAttribute(buildOrders, 1));
+      geo.setIndex(indices);
+
+      const makeCoreMat = (isRefl) => new THREE.ShaderMaterial({
+        vertexShader: coreVert,
+        fragmentShader: coreFrag,
+        uniforms: {
+          uTime:        { value: 0 },
+          uAssemble:    { value: 0 },
+          uBloom:       { value: 0 },
+          uOpacity:     { value: 0.94 },
+          uIsReflection:{ value: isRefl ? 1.0 : 0.0 },
+          uFloorY:      { value: FLOOR_Y },
+          uColCoreDark: { value: activeColors.coreDark },
+          uColCoreMid:  { value: activeColors.coreMid },
+          uColInner:    { value: activeColors.inner },
+          uColStem:     { value: activeColors.stem },
+          uColLeaf:     { value: activeColors.leaf },
+          uColGold:     { value: activeColors.gold }
+        },
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 2,
+        polygonOffsetUnits: 2
+      });
+
+      coreMat = makeCoreMat(false);
+      coreReflectionMat = makeCoreMat(true);
+
+      coreMesh = new THREE.Mesh(geo, coreMat);
+      coreMesh.frustumCulled = false;
+      coreMesh.renderOrder = 1;
+      scene.add(coreMesh);
+
+      coreReflectionMesh = new THREE.Mesh(geo, coreReflectionMat);
+      coreReflectionMesh.frustumCulled = false;
+      coreReflectionMesh.renderOrder = 0;
+      scene.add(coreReflectionMesh);
+
+      builtFlowerType = fType;
+    }
+
+    // =========================================================================
+    // 6. 55,000+ INSTANCED TEXT-PARTICLE FLOWER SYSTEM (UNSTRETCHED 1:1)
+    // =========================================================================
+    let roseMesh = null;
+    let reflectionMesh = null;
+    let roseMat = null;
+    let reflectionMat = null;
+
+    const pointerWorld = new THREE.Vector3(0, 2, 0);
+    let rippleStrength = 0.0;
+
+    const roseVert = /* glsl */ `
+      attribute vec3 aStartPos;
+      attribute vec3 aBudPos;
+      attribute vec3 aOpenPos;
+      attribute vec3 aBudNorm;
+      attribute vec3 aOpenNorm;
+      attribute float aPhraseIdx;
+      attribute float aPetalLayer;
+      attribute float aPartType;
+      attribute float aScale;
+      attribute float aBuildOrder;
+      attribute float aSeed;
+
+      uniform float uTime;
+      uniform float uAssemble;
+      uniform float uBloom;
+      uniform float uSizeScale;
+      uniform float uIsReflection;
+      uniform float uFloorY;
+      uniform vec3 uPointerWorld;
+      uniform float uRippleStrength;
+
+      varying vec2 vUv;
+      varying float vPhraseIdx;
+      varying float vLayer;
+      varying float vPartType;
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      varying float vAlpha;
+      varying float vShimmer;
+
+      void main() {
+        // Synchronized spatial-temporal arrival wave (matches velvet core)
+        float tArrive = smoothstep(aBuildOrder * 0.62, aBuildOrder * 0.62 + 0.36, uAssemble);
+        float ease = tArrive * tArrive * (3.0 - 2.0 * tArrive);
+
+        // Curved spiral arc during swarm convergence
+        vec3 targetPos = mix(aBudPos, aOpenPos, uBloom);
+        vec3 targetNorm = normalize(mix(aBudNorm, aOpenNorm, uBloom));
+
+        vec3 driftStart = aStartPos;
+        driftStart.x += sin(uTime * 0.35 + aSeed * 19.0) * 0.65;
+        driftStart.y += cos(uTime * 0.28 + aSeed * 13.0) * 0.45;
+        driftStart.z += sin(uTime * 0.22 + aSeed * 23.0) * 0.55;
+
+        vec3 pos = mix(driftStart, targetPos, ease);
+        float arc = sin(ease * 3.14159265) * (1.0 - uBloom * 0.7);
+        float swirlAng = (aSeed - 0.5) * 6.28318;
+        pos.x += cos(swirlAng) * arc * 0.95;
+        pos.z += sin(swirlAng) * arc * 0.95;
+
+        // Organic breathing sway once assembled
+        float sway = sin(uTime * 1.05 + pos.y * 0.55) * 0.032 * smoothstep(-3.0, 2.5, pos.y) * ease;
+        pos.x += sway;
+        pos.z += cos(uTime * 0.85 + pos.y * 0.45) * 0.022 * smoothstep(-3.0, 2.5, pos.y) * ease;
+
+        // Interactive cursor shimmer ripple
+        float dPtr = length(pos - uPointerWorld);
+        float rip = exp(-dPtr * 1.35) * uRippleStrength * ease;
+        pos += targetNorm * rip * 0.16;
+        vShimmer = rip;
+
+        float fadeFloor = 1.0;
+        if (uIsReflection > 0.5) {
+          float distAbove = max(0.0, pos.y - uFloorY);
+          pos.y = uFloorY - distAbove;
+          targetNorm.y = -targetNorm.y;
+          fadeFloor = exp(-distAbove * 0.23) * 0.44;
+        }
+
+        // Exact 1:1 square camera-facing billboard so letters NEVER stretch on any aspect ratio
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+
+        float cosmosBoost = mix(1.42, 1.0, ease);
+        float sz = aScale * uSizeScale * cosmosBoost * (1.0 + rip * 0.25);
+
+        vec3 worldCenter = (modelMatrix * vec4(pos, 1.0)).xyz;
+        vec3 worldVertex = worldCenter + (camRight * position.x + camUp * position.y) * sz;
+
+        vUv = uv;
+        vPhraseIdx = aPhraseIdx;
+        vLayer = aPetalLayer;
+        vPartType = aPartType;
+        vNormalW = normalize(mat3(modelMatrix) * targetNorm);
+        vViewDir = normalize(cameraPosition - worldCenter);
+        vAlpha = mix(0.62, 1.0, ease) * fadeFloor;
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldVertex, 1.0);
+      }
+    `;
+
+    const roseFrag = /* glsl */ `
+      uniform sampler2D uAtlas;
+      uniform vec3 uColInner;
+      uniform vec3 uColMid;
+      uniform vec3 uColOuter;
+      uniform vec3 uColRim;
+      uniform vec3 uColStem;
+      uniform vec3 uColLeaf;
+      uniform vec3 uColGold;
+      uniform float uAssemble;
+      uniform float uIsReflection;
+
+      varying vec2 vUv;
+      varying float vPhraseIdx;
+      varying float vLayer;
+      varying float vPartType;
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      varying float vAlpha;
+      varying float vShimmer;
+
+      void main() {
+        // Exact 8x8 square atlas lookup (1:1 unstretched)
+        float col = mod(vPhraseIdx, 8.0);
+        float row = floor(vPhraseIdx / 8.0);
+        vec2 atlasUv = vec2(
+          (col + vUv.x) / 8.0,
+          1.0 - (row + (1.0 - vUv.y)) / 8.0
+        );
+
+        vec4 tex = texture2D(uAtlas, atlasUv);
+        if (tex.a < 0.08) discard;
+
+        vec3 N = normalize(vNormalW);
+        vec3 V = normalize(vViewDir);
+        vec3 L1 = normalize(vec3(0.55, 0.85, 0.65));
+        vec3 L2 = normalize(vec3(-0.75, 0.35, -0.55));
+        float diff1 = max(dot(N, L1), 0.0);
+        float diff2 = max(dot(N, L2), 0.0) * 0.42;
+        float rim = pow(1.0 - abs(dot(N, V)), 2.2);
+
+        vec3 flowerCol;
+        if (vPartType > 2.5) {
+          flowerCol = uColGold * (0.95 + diff1 * 0.45);
+        } else if (vPartType > 1.5) {
+          flowerCol = uColLeaf * (0.58 + diff1 * 0.62 + diff2 * 0.25);
+        } else if (vPartType > 0.5) {
+          flowerCol = uColStem * (0.55 + diff1 * 0.60 + diff2 * 0.22);
+        } else {
+          vec3 petalBase = vLayer < 0.5
+            ? mix(uColInner, uColMid, vLayer * 2.0)
+            : mix(uColMid, uColOuter, (vLayer - 0.5) * 2.0);
+          float cavity = 0.58 + 0.42 * vLayer;
+          flowerCol = petalBase * cavity * (0.60 + diff1 * 0.66 + diff2 * 0.32) + uColRim * rim * 0.42;
+        }
+
+        // Shift cleanly from starlight white in Act 1 Cosmos to rich botanical palette
+        vec3 cosmosWhite = vec3(0.98, 0.94, 0.97);
+        vec3 colFinal = mix(cosmosWhite, flowerCol, smoothstep(0.08, 0.72, uAssemble));
+        colFinal += uColRim * vShimmer * 0.65;
+        if (uIsReflection > 0.5) colFinal *= 0.78;
+
+        gl_FragColor = vec4(colFinal, tex.a * vAlpha);
+      }
+    `;
+
+    function buildRoseSystem(count = 55000) {
+      if (roseMesh) {
+        scene.remove(roseMesh);
+        roseMesh.geometry.dispose();
+        roseMesh = null;
+      }
+      if (reflectionMesh) {
+        scene.remove(reflectionMesh);
+        reflectionMesh.geometry.dispose();
+        reflectionMesh = null;
+      }
+      if (roseMat) { roseMat.dispose(); roseMat = null; }
+      if (reflectionMat) { reflectionMat.dispose(); reflectionMat = null; }
+
+      const fType = activeFlowerType;
+      const cfg = FLOWER_CONFIGS[fType] || FLOWER_CONFIGS.rose;
+      const petalCount = cfg.petalCount;
+      const rng = createRng(fType === 'rose' ? 4021 : fType === 'tulip' ? 7713 : fType === 'lotus' ? 9127 : 5501);
+
+      const startPos   = new Float32Array(count * 3);
+      const budPos     = new Float32Array(count * 3);
+      const openPos    = new Float32Array(count * 3);
+      const budNorm    = new Float32Array(count * 3);
+      const openNorm   = new Float32Array(count * 3);
+      const phraseIdx  = new Float32Array(count);
+      const petalLayer = new Float32Array(count);
+      const partType   = new Float32Array(count);
+      const scales     = new Float32Array(count);
+      const buildOrder = new Float32Array(count);
+      const seeds      = new Float32Array(count);
+
+      // Allocate particle budgets across petals, stamens/center, stem+thorns, leaves+sepals
+      const hasStamens = (fType === 'tulip' || fType === 'lotus' || fType === 'lily');
+      const petalBudget  = Math.floor(count * (hasStamens ? 0.73 : 0.78));
+      const stamenBudget = hasStamens ? Math.floor(count * 0.06) : 0;
+      const stemBudget   = Math.floor(count * 0.085);
+      const leafBudget   = count - petalBudget - stamenBudget - stemBudget;
+
+      const pB = new THREE.Vector3(), nB = new THREE.Vector3();
+      const pO = new THREE.Vector3(), nO = new THREE.Vector3();
+      const spineTmp = new THREE.Vector3();
+
+      let ptr = 0;
+
+      const writeParticle = (bP, oP, bN, oN, layerFrac, pType, sc) => {
+        const i3 = ptr * 3;
+        // Wide cosmic field surrounding the viewer
+        const side = (rng() < 0.5 ? -1 : 1);
+        const sx = side * (6.5 + Math.pow(rng(), 0.7) * 16.5);
+        const sy = (rng() - 0.45) * 14.5;
+        const sz = (rng() - 0.5) * 18.0;
+
+        startPos[i3]     = sx;
+        startPos[i3 + 1] = sy;
+        startPos[i3 + 2] = sz;
+
+        budPos[i3]       = bP.x;
+        budPos[i3 + 1]   = bP.y;
+        budPos[i3 + 2]   = bP.z;
+
+        openPos[i3]      = oP.x;
+        openPos[i3 + 1]  = oP.y;
+        openPos[i3 + 2]  = oP.z;
+
+        budNorm[i3]      = bN.x;
+        budNorm[i3 + 1]  = bN.y;
+        budNorm[i3 + 2]  = bN.z;
+
+        openNorm[i3]     = oN.x;
+        openNorm[i3 + 1] = oN.y;
+        openNorm[i3 + 2] = oN.z;
+
+        phraseIdx[ptr]   = Math.floor(rng() * 64);
+        petalLayer[ptr]  = layerFrac;
+        partType[ptr]    = pType;
+        scales[ptr]      = sc;
+        buildOrder[ptr]  = computeBuildOrder(bP.y, layerFrac, pType);
+        seeds[ptr]       = rng();
+        ptr++;
+      };
+
+      // 1. Petals with structured rim-and-vein packing for crisp petal silhouettes
+      for (let i = 0; i < petalBudget; i++) {
+        // Weight slightly more words onto outer larger petals
+        const pIdx = Math.min(petalCount - 1, Math.floor(Math.pow(rng(), 0.86) * petalCount));
+        const layer = petalCount > 1 ? pIdx / (petalCount - 1) : 0.5;
+
+        let u, v;
+        const rimPick = rng();
+        if (rimPick < 0.24) {
+          // Crisp sculpted upper rim contour
+          u = 0.04 + rng() * 0.92;
+          v = 0.84 + rng() * 0.155;
+        } else if (rimPick < 0.42) {
+          // Delicate radiating petal veins
+          const veinIdx = Math.floor(rng() * 7);
+          u = THREE.MathUtils.clamp((veinIdx + 0.5) / 7.0 + (rng() - 0.5) * 0.07, 0.03, 0.97);
+          v = 0.12 + rng() * 0.86;
+        } else {
+          // Plush uniform petal surface packing
+          u = 0.03 + rng() * 0.94;
+          v = 0.08 + Math.pow(rng(), 0.78) * 0.90;
+        }
+
+        computeSurfacePointAndNormal(
+          (uu, vv, out) => evalFlowerPetal(fType, pIdx, petalCount, uu, vv, false, out),
+          u, v, pB, nB
+        );
+        computeSurfacePointAndNormal(
+          (uu, vv, out) => evalFlowerPetal(fType, pIdx, petalCount, uu, vv, true, out),
+          u, v, pO, nO
+        );
+
+        const baseSize = fType === 'rose' ? (0.145 + rng() * 0.105) : (0.165 + rng() * 0.115);
+        writeParticle(pB, pO, nB, nO, layer, 0.0, baseSize);
+      }
+
+      // 2. Glowing Stamens / Lotus Golden Seed Crown
+      for (let i = 0; i < stamenBudget; i++) {
+        if (fType === 'lotus') {
+          // Sculpted golden lotus receptacle dome + surrounding stamen ring
+          const isCrown = rng() < 0.55;
+          const ang = rng() * Math.PI * 2.0;
+          if (isCrown) {
+            const rad = Math.sqrt(rng()) * 0.42;
+            const yDome = 2.02 + Math.cos(rad * 2.5) * 0.16;
+            pB.set(Math.cos(ang) * rad * 0.75, yDome - 0.08, Math.sin(ang) * rad * 0.75);
+            pO.set(Math.cos(ang) * rad, yDome, Math.sin(ang) * rad);
+            nB.set(0, 1, 0);
+            nO.set(0, 1, 0);
+          } else {
+            const t = rng();
+            const radB = 0.34 + t * 0.16;
+            const radO = 0.44 + t * 0.34;
+            pB.set(Math.cos(ang) * radB, 1.72 + t * 0.58, Math.sin(ang) * radB);
+            pO.set(Math.cos(ang) * radO, 1.72 + t * 0.65, Math.sin(ang) * radO);
+            nB.set(Math.cos(ang), 0.5, Math.sin(ang)).normalize();
+            nO.copy(nB);
+          }
+        } else {
+          // 6 arching stamens for Lily or Tulip
+          const sIdx = i % 6;
+          const az = sIdx * (Math.PI / 3) + 0.25;
+          const t = rng();
+          const maxR = fType === 'lily' ? 0.95 : 0.36;
+          const maxH = fType === 'lily' ? 2.15 : 1.42;
+          const rB = 0.06 + t * maxR * 0.35;
+          const rO = 0.06 + Math.pow(t, 1.35) * maxR;
+          const yB = 1.72 + t * maxH * 0.9;
+          const yO = 1.72 + Math.sin(t * Math.PI * 0.62) * maxH;
+          const jitter = (t > 0.88 ? 0.08 : 0.025);
+          pB.set(Math.cos(az) * rB + (rng() - 0.5) * jitter, yB, Math.sin(az) * rB + (rng() - 0.5) * jitter);
+          pO.set(Math.cos(az) * rO + (rng() - 0.5) * jitter, yO, Math.sin(az) * rO + (rng() - 0.5) * jitter);
+          nB.set(Math.cos(az), 0.6, Math.sin(az)).normalize();
+          nO.copy(nB);
+        }
+        writeParticle(pB, pO, nB, nO, 0.85, 3.0, 0.13 + rng() * 0.07);
+      }
+
+      // 3. Stem, Receptacle Cup & Subtle Rose Thorns
+      for (let i = 0; i < stemBudget; i++) {
+        const isThorn = (fType === 'rose' && i < Math.floor(stemBudget * 0.05));
+        if (isThorn) {
+          const thornIdx = i % 5;
+          const t = 0.22 + thornIdx * 0.13;
+          evalStemSpine(t, fType, spineTmp);
+          const az = thornIdx * 2.4 + 0.9;
+          const u = rng();
+          const rad = 0.09 + u * 0.16;
+          const drop = u * u * 0.06;
+          pB.set(spineTmp.x + Math.cos(az) * rad, spineTmp.y - drop, spineTmp.z + Math.sin(az) * rad);
+          pO.copy(pB);
+          nB.set(Math.cos(az), 0.3, Math.sin(az)).normalize();
+          nO.copy(nB);
+          writeParticle(pB, pO, nB, nO, 0.2, 1.0, 0.11 + rng() * 0.05);
+        } else {
+          const t = rng();
+          evalStemSpine(t, fType, spineTmp);
+          const ang = rng() * Math.PI * 2.0;
+          const rad = (0.105 - t * 0.018) + (t > 0.86 ? Math.pow((t - 0.86) / 0.14, 1.4) * 0.20 : 0.0);
+          pB.set(spineTmp.x + Math.cos(ang) * rad, spineTmp.y, spineTmp.z + Math.sin(ang) * rad);
+          pO.copy(pB);
+          nB.set(Math.cos(ang), 0.15, Math.sin(ang)).normalize();
+          nO.copy(nB);
+          writeParticle(pB, pO, nB, nO, t, 1.0, 0.135 + rng() * 0.075);
+        }
+      }
+
+      // 4. Leaves & Rose Calyx Sepals
+      const sepalShare = fType === 'rose' ? Math.floor(leafBudget * 0.22) : 0;
+      const leafCount = fType === 'lotus' ? 2 : (fType === 'tulip' ? 3 : (fType === 'lily' ? 6 : 4));
+
+      for (let i = 0; i < leafBudget; i++) {
+        if (i < sepalShare) {
+          const sIdx = i % 5;
+          const u = 0.05 + rng() * 0.90;
+          const v = 0.05 + rng() * 0.92;
+          computeSurfacePointAndNormal((uu, vv, out) => evalSepal(sIdx, uu, vv, false, out), u, v, pB, nB);
+          computeSurfacePointAndNormal((uu, vv, out) => evalSepal(sIdx, uu, vv, true, out), u, v, pO, nO);
+          writeParticle(pB, pO, nB, nO, 0.35, 2.0, 0.13 + rng() * 0.07);
+        } else {
+          const lIdx = i % leafCount;
+          const u = rng();
+          const v = 0.04 + rng() * 0.94;
+          computeSurfacePointAndNormal((uu, vv, out) => evalFlowerLeaf(fType, lIdx, uu, vv, out), u, v, pB, nB);
+          pO.copy(pB);
+          nO.copy(nB);
+          writeParticle(pB, pO, nB, nO, 0.5, 2.0, 0.145 + rng() * 0.085);
+        }
+      }
+
+      // 1:1 Square PlaneGeometry per instanced word
+      const basePlane = new THREE.PlaneGeometry(1, 1);
+      const instGeo = new THREE.InstancedBufferGeometry();
+      instGeo.index = basePlane.index;
+      instGeo.attributes.position = basePlane.attributes.position;
+      instGeo.attributes.uv = basePlane.attributes.uv;
+      instGeo.instanceCount = count;
+
+      instGeo.setAttribute('aStartPos',   new THREE.InstancedBufferAttribute(startPos, 3));
+      instGeo.setAttribute('aBudPos',     new THREE.InstancedBufferAttribute(budPos, 3));
+      instGeo.setAttribute('aOpenPos',    new THREE.InstancedBufferAttribute(openPos, 3));
+      instGeo.setAttribute('aBudNorm',    new THREE.InstancedBufferAttribute(budNorm, 3));
+      instGeo.setAttribute('aOpenNorm',   new THREE.InstancedBufferAttribute(openNorm, 3));
+      instGeo.setAttribute('aPhraseIdx',  new THREE.InstancedBufferAttribute(phraseIdx, 1));
+      instGeo.setAttribute('aPetalLayer', new THREE.InstancedBufferAttribute(petalLayer, 1));
+      instGeo.setAttribute('aPartType',   new THREE.InstancedBufferAttribute(partType, 1));
+      instGeo.setAttribute('aScale',      new THREE.InstancedBufferAttribute(scales, 1));
+      instGeo.setAttribute('aBuildOrder', new THREE.InstancedBufferAttribute(buildOrder, 1));
+      instGeo.setAttribute('aSeed',       new THREE.InstancedBufferAttribute(seeds, 1));
+
+      const makeRoseMat = (isRefl) => new THREE.ShaderMaterial({
+        vertexShader: roseVert,
+        fragmentShader: roseFrag,
+        uniforms: {
+          uAtlas:          { value: currentAtlas },
+          uTime:           { value: 0 },
+          uAssemble:       { value: 0 },
+          uBloom:          { value: 0 },
+          uSizeScale:      { value: 1.0 },
+          uIsReflection:   { value: isRefl ? 1.0 : 0.0 },
+          uFloorY:         { value: FLOOR_Y },
+          uPointerWorld:   { value: pointerWorld },
+          uRippleStrength: { value: 0.0 },
+          uColInner:       { value: activeColors.inner },
+          uColMid:         { value: activeColors.mid },
+          uColOuter:       { value: activeColors.outer },
+          uColRim:         { value: activeColors.rim },
+          uColStem:        { value: activeColors.stem },
+          uColLeaf:        { value: activeColors.leaf },
+          uColGold:        { value: activeColors.gold }
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending
+      });
+
+      roseMat = makeRoseMat(false);
+      reflectionMat = makeRoseMat(true);
+
+      roseMesh = new THREE.Mesh(instGeo, roseMat);
+      roseMesh.frustumCulled = false;
+      roseMesh.renderOrder = 3;
+      scene.add(roseMesh);
+
+      reflectionMesh = new THREE.Mesh(instGeo, reflectionMat);
+      reflectionMesh.frustumCulled = false;
+      reflectionMesh.renderOrder = 2;
+      scene.add(reflectionMesh);
+
+      builtDensity = count;
+      builtFlowerType = fType;
+      updateDisplaySizing();
+    }
+
+    // =========================================================================
+    // 7. ACT 1 WHISPERING COSMOS HERO WORDS
+    // =========================================================================
+    let heroWordsMesh = null;
+    let heroWordsMat = null;
+
+    const heroVert = /* glsl */ `
+      attribute vec3 aOffset;
+      attribute float aPhraseIdx;
+      attribute float aScale;
+      attribute float aPhase;
+
+      uniform float uTime;
+      uniform float uSizeScale;
+
+      varying vec2 vUv;
+      varying float vPhraseIdx;
+      varying float vTwinkle;
+
+      void main() {
+        vec3 pos = aOffset;
+        pos.x += sin(uTime * 0.25 + aPhase) * 0.45;
+        pos.y += cos(uTime * 0.20 + aPhase * 1.3) * 0.30;
+
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        float sz = aScale * uSizeScale;
+
+        vec3 worldVertex = pos + (camRight * position.x + camUp * position.y) * sz;
+        vUv = uv;
+        vPhraseIdx = aPhraseIdx;
+        vTwinkle = 0.65 + 0.35 * sin(uTime * 1.4 + aPhase * 2.1);
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldVertex, 1.0);
+      }
+    `;
+
+    const heroFrag = /* glsl */ `
+      uniform sampler2D uAtlas;
+      uniform float uFade;
+
+      varying vec2 vUv;
+      varying float vPhraseIdx;
+      varying float vTwinkle;
+
+      void main() {
+        if (uFade < 0.01) discard;
+        float col = mod(vPhraseIdx, 8.0);
+        float row = floor(vPhraseIdx / 8.0);
+        vec2 atlasUv = vec2(
+          (col + vUv.x) / 8.0,
+          1.0 - (row + (1.0 - vUv.y)) / 8.0
+        );
+        vec4 tex = texture2D(uAtlas, atlasUv);
+        if (tex.a < 0.08) discard;
+        gl_FragColor = vec4(vec3(1.0, 0.94, 0.97), tex.a * uFade * vTwinkle * 0.92);
+      }
+    `;
+
+    function buildHeroWords() {
+      const heroCount = 28;
+      const rng = createRng(8842);
+      const offsets = new Float32Array(heroCount * 3);
+      const pIdx = new Float32Array(heroCount);
+      const sc = new Float32Array(heroCount);
+      const ph = new Float32Array(heroCount);
+
+      for (let i = 0; i < heroCount; i++) {
+        const ang = (i / heroCount) * Math.PI * 2.0 + (rng() - 0.5) * 0.4;
+        const rad = 2.2 + rng() * 5.8;
+        offsets[i * 3]     = Math.cos(ang) * rad;
+        offsets[i * 3 + 1] = -0.5 + rng() * 5.2;
+        offsets[i * 3 + 2] = -2.5 + rng() * 6.5;
+        pIdx[i] = i % 64;
+        sc[i] = 1.05 + rng() * 0.65;
+        ph[i] = rng() * Math.PI * 2.0;
+      }
+
+      const basePlane = new THREE.PlaneGeometry(1, 1);
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.index = basePlane.index;
+      geo.attributes.position = basePlane.attributes.position;
+      geo.attributes.uv = basePlane.attributes.uv;
+      geo.instanceCount = heroCount;
+      geo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+      geo.setAttribute('aPhraseIdx', new THREE.InstancedBufferAttribute(pIdx, 1));
+      geo.setAttribute('aScale', new THREE.InstancedBufferAttribute(sc, 1));
+      geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(ph, 1));
+
+      heroWordsMat = new THREE.ShaderMaterial({
+        vertexShader: heroVert,
+        fragmentShader: heroFrag,
+        uniforms: {
+          uAtlas:     { value: currentAtlas },
+          uTime:      { value: 0 },
+          uFade:      { value: 1.0 },
+          uSizeScale: { value: 1.0 }
+        },
+        transparent: true,
+        depthWrite: false
+      });
+
+      heroWordsMesh = new THREE.Mesh(geo, heroWordsMat);
+      heroWordsMesh.frustumCulled = false;
+      heroWordsMesh.renderOrder = 4;
+      scene.add(heroWordsMesh);
+    }
+
+    // =========================================================================
+    // 8. OBSIDIAN MIRROR FLOOR & AMBIENT STARLIGHT DUST
+    // =========================================================================
+    const floorGeo = new THREE.CircleGeometry(14.5, 64);
+    floorGeo.rotateX(-Math.PI / 2);
+    const floorMat = new THREE.ShaderMaterial({
+      vertexShader: /* glsl */ `
+        varying vec2 vPosXZ;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vPosXZ = wp.xz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec2 vPosXZ;
+        void main() {
+          float r = length(vPosXZ);
+          float glow = exp(-r * 0.28) * 0.14;
+          float rimFade = smoothstep(14.0, 2.0, r);
+          vec3 col = mix(vec3(0.015, 0.010, 0.022), vec3(0.14, 0.06, 0.10), glow);
+          gl_FragColor = vec4(col, 0.56 * rimFade);
+        }
+      `,
+      transparent: true,
+      depthWrite: false
+    });
+    const mirrorFloor = new THREE.Mesh(floorGeo, floorMat);
+    mirrorFloor.position.y = FLOOR_Y;
+    mirrorFloor.renderOrder = 1;
+    scene.add(mirrorFloor);
+
+    // Floating Starlight Sparkle Dust
+    const dustCount = 900;
+    const dustRng = createRng(9911);
+    const dustPos = new Float32Array(dustCount * 3);
+    const dustPhase = new Float32Array(dustCount);
+    const dustSize = new Float32Array(dustCount);
+    for (let i = 0; i < dustCount; i++) {
+      const a = dustRng() * Math.PI * 2.0;
+      const r = 1.5 + Math.pow(dustRng(), 0.6) * 14.5;
+      dustPos[i * 3]     = Math.cos(a) * r;
+      dustPos[i * 3 + 1] = FLOOR_Y + 0.3 + dustRng() * 11.5;
+      dustPos[i * 3 + 2] = Math.sin(a) * r;
+      dustPhase[i] = dustRng() * Math.PI * 2.0;
+      dustSize[i]  = 1.2 + dustRng() * 2.6;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(dustPhase, 1));
+    dustGeo.setAttribute('aSize', new THREE.BufferAttribute(dustSize, 1));
+
+    const dustMat = new THREE.ShaderMaterial({
+      vertexShader: /* glsl */ `
+        attribute float aPhase;
+        attribute float aSize;
+        uniform float uTime;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position;
+          p.y += sin(uTime * 0.45 + aPhase) * 0.25;
+          p.x += cos(uTime * 0.32 + aPhase * 1.4) * 0.18;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = aSize * (16.0 / max(1.0, -mv.z));
+          vAlpha = 0.28 + 0.45 * (0.5 + 0.5 * sin(uTime * 1.8 + aPhase * 3.0));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          float soft = pow(1.0 - d * 2.0, 2.2);
+          gl_FragColor = vec4(1.0, 0.88, 0.94, soft * vAlpha);
+        }
+      `,
+      uniforms: { uTime: { value: 0 } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    dustPoints.frustumCulled = false;
+    scene.add(dustPoints);
+
+    // =========================================================================
+    // 9. INTERACTIVE CURSOR SHIMMER RIPPLE & ADAPTIVE DISPLAY SIZING
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const hitPlane = new THREE.Plane();
+    const camDirTmp = new THREE.Vector3();
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (curtainActive) return;
+      pointerNDC.x = (e.clientX / window.innerWidth) * 2.0 - 1.0;
+      pointerNDC.y = -(e.clientY / window.innerHeight) * 2.0 + 1.0;
+      camera.getWorldDirection(camDirTmp);
+      hitPlane.setFromNormalAndCoplanarPoint(camDirTmp, controls.target);
+      raycaster.setFromCamera(pointerNDC, camera);
+      if (raycaster.ray.intersectPlane(hitPlane, pointerWorld)) {
+        rippleStrength = Math.min(1.0, rippleStrength + 0.38);
+      }
+    });
+
+    function updateDisplaySizing() {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const isPortrait = aspect < 0.85;
+      const scale = isPortrait ? 1.18 : (window.innerWidth < 900 ? 1.08 : 1.0);
+      if (roseMat) roseMat.uniforms.uSizeScale.value = scale;
+      if (reflectionMat) reflectionMat.uniforms.uSizeScale.value = scale;
+      if (heroWordsMat) heroWordsMat.uniforms.uSizeScale.value = scale;
+    }
+
+    // =========================================================================
+    // 10. MUSIC STUDIO & INSTAGRAM-NOTE-STYLE CLIP TRIMMER ENGINE
+    // =========================================================================
+    const FEATURED_TRACKS = {
+      track1: {
+        id: 'track1', title: 'Tamally Maak', urls: ['./music/track1.mp3', './music/track1.m4a'], defaultStart: 38, localUrl: null, localName: null,
+        duration: 259.692,
+        peaks: [0.3,0.278,0.389,0.357,0.307,0.329,0.332,0.435,0.404,0.806,0.765,0.838,0.669,0.814,0.772,0.786,0.792,0.928,0.923,0.921,0.91,0.805,0.869,0.762,0.844,0.758,0.766,0.835,0.931,0.972,0.839,0.777,0.917,0.757,0.845,0.756,0.762,0.762,0.742,0.772,0.81,0.956,0.736,0.885,0.751,0.806,0.898,0.833,0.822,0.825,0.939,0.714,0.956,0.793,0.925,0.801,0.934,0.914,0.95,0.839,0.794,0.715,0.791,0.712,0.784,0.712,0.849,0.68,0.729,0.922,0.813,0.756,0.68,0.869,0.683,0.729,0.842,0.78,0.879,0.562,0.689,0.684,0.639,0.603,0.707,0.742,1,0.797,0.799,0.764,0.568,0.45,0.439,0.313,0.216,0.12]
+      },
+      track2: {
+        id: 'track2', title: 'Tum Hi Ho', urls: ['./music/track2.mp3', './music/track2.m4a'], defaultStart: 54, localUrl: null, localName: null,
+        duration: 267.041,
+        peaks: [0.209,0.228,0.245,0.346,0.798,0.661,0.651,0.491,0.376,0.616,0.845,0.71,0.597,0.76,0.703,0.807,0.656,0.642,0.782,0.74,0.84,0.647,0.697,0.828,0.886,0.66,0.674,0.71,0.687,0.698,0.614,0.729,0.829,0.591,0.735,0.709,1,0.733,0.831,0.743,0.81,0.679,0.757,0.577,0.803,0.864,0.815,0.938,0.773,0.763,0.9,0.617,0.566,0.584,0.576,0.586,0.707,0.478,0.616,0.735,0.771,0.501,0.673,0.707,0.688,0.831,0.825,0.792,0.791,0.761,0.876,0.869,0.886,0.789,0.778,0.773,0.735,0.908,0.838,0.819,0.926,0.856,0.685,0.648,0.793,0.755,0.749,0.697,0.719,0.29,0.195,0.188,0.209,0.12,0.12,0.12]
+      },
+      track3: {
+        id: 'track3', title: 'Qusad Einy', urls: ['./music/track3.mp3', './music/track3.m4a'], defaultStart: 36, localUrl: null, localName: null,
+        duration: 264.266,
+        peaks: [0.12,0.279,0.43,0.497,0.51,0.477,0.465,0.542,0.616,0.559,0.919,0.888,0.9,0.751,0.767,0.772,0.822,0.843,0.756,0.753,0.812,0.779,0.689,0.857,0.816,0.846,0.878,0.947,0.979,0.862,0.917,0.752,0.875,0.722,1,0.887,0.885,0.613,0.657,0.728,0.623,0.642,0.862,0.806,0.777,0.767,0.938,0.921,0.941,0.727,0.833,0.768,0.819,0.719,0.904,0.813,0.794,0.85,0.835,0.936,0.88,0.854,0.821,0.867,0.701,0.916,0.867,0.859,0.774,0.567,0.698,0.703,0.768,0.676,0.838,0.651,0.72,0.601,0.519,0.619,0.796,0.486,0.655,0.82,0.817,0.72,0.848,0.799,0.555,0.511,0.236,0.12,0.12,0.12,0.12,0.12]
+      },
+      track4: {
+        id: 'track4', title: 'Aashiqui Theme', urls: ['./music/track4.mp3', './music/track4.m4a'], defaultStart: 0, localUrl: null, localName: null,
+        duration: 12.678,
+        peaks: [0.12,0.12,0.191,0.235,0.291,0.361,0.452,0.491,0.339,0.696,0.421,0.47,0.528,0.629,0.486,0.452,0.695,0.619,0.515,0.566,0.571,0.515,0.541,0.586,0.502,0.45,0.681,0.46,0.803,0.66,0.57,0.484,0.46,0.493,0.36,0.571,0.638,0.557,0.533,0.502,0.534,0.498,0.588,0.535,0.611,0.652,0.523,0.648,1,0.582,0.524,0.537,0.568,0.491,0.57,0.686,0.439,0.542,0.594,0.508,0.527,0.623,0.609,0.513,0.62,0.656,0.518,0.856,0.527,0.565,0.493,0.544,0.454,0.516,0.749,0.558,0.52,0.677,0.675,0.565,0.493,0.531,0.672,0.763,0.936,0.815,0.788,0.699,0.408,0.404,0.344,0.238,0.173,0.129,0.12,0.12]
+      }
+    };
+
+    const waveformCache = new Map();
+    const trackBlobCache = new Map(); // URL -> local blob: URL for <5ms RAM seeking
+    Object.values(FEATURED_TRACKS).forEach((t) => {
+      if (Array.isArray(t.peaks) && t.peaks.length > 0) {
+        const arr = Float32Array.from(t.peaks);
+        t.urls.forEach((u) => waveformCache.set(u, arr));
+      }
+    });
+
+    // Dedicated plain <audio> element for Setup Panel preview (never wired to AudioContext)
+    const previewAudioEl = new Audio();
+    previewAudioEl.preload = 'auto';
+    previewAudioEl.muted = false;
+    previewAudioEl.volume = 1.0;
+
+    // Separate <audio> element connected to AudioContext strictly for 3D bloom & video export
+    const mainAudioEl = new Audio();
+    mainAudioEl.crossOrigin = 'anonymous';
+    mainAudioEl.preload = 'metadata';
+
+    let activeTrackFetchAbort = null;
+    let activeTrackBlobLoading = false;
+    let activeTrackBlobUrl = '';
+    let pendingPreviewStartSec = null;
+
+    let audioCtx = null;
+    let audioSourceNode = null;
+    let audioGainNode = null;
+    let audioStreamDest = null;
+
+    let musicMode = 'featured'; // 'featured' | 'upload' | 'none'
+    let selectedFeaturedId = 'track1';
+    let uploadedAudioUrl = null;
+    let uploadedAudioName = '';
+    let activeAudioReady = false;
+    let activeAudioDuration = 0;
+    let activeTrackLabel = '';
+    let clipStart = 0;
+    let clipLengthPref = 30;
+    let isPreviewingClip = false;
+    let isAudioMuted = false;
+    let waveformPeaks = null;
+    let activeLoadToken = 0;
+    let activeWaveformAbort = null;
+    let trimStageRect = null;
+    let trimStageWidth = 0;
+    let trimRafId = 0;
+    let trimSyncSlider = true;
+    let lastShownStartSec = -1;
+    let lastShownRangeText = '';
+    let lastShownTrackName = '';
+    let lastShownTotalSec = -1;
+    let pendingSeekTimer = null;
+    let pendingSeekSec = null;
+    let isDraggingTrim = false;
+    let activeAudioSrcKey = '';
+    let drawnWaveformKey = '';
+    let drawnWaveformW = 0;
+    let drawnWaveformH = 0;
+    let cleanupPendingAudioListeners = null;
+    let previewToken = 0;
+    let cleanupPreviewWait = null;
+
+    function formatMinSec(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '00:00';
+      const total = Math.floor(sec);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function getEffectiveClipWindow() {
+      if (!activeAudioReady || !Number.isFinite(activeAudioDuration) || activeAudioDuration <= 0.1) {
+        return { start: 0, len: 0, end: 0 };
+      }
+      const len = Math.min(clipLengthPref, activeAudioDuration);
+      const maxStart = Math.max(0, activeAudioDuration - len);
+      const start = THREE.MathUtils.clamp(clipStart, 0, maxStart);
+      return { start, len, end: Math.min(activeAudioDuration, start + len) };
+    }
+
+    function hasPlayableMusic() {
+      return musicMode !== 'none' && activeAudioReady && activeAudioDuration > 0.1;
+    }
+
+    function setPreviewUI(playingOrState) {
+      const state = playingOrState === true ? 'pause' : playingOrState === false ? 'play' : playingOrState;
+      iconPrevPlay.classList.toggle('hidden', state !== 'play');
+      iconPrevPause.classList.toggle('hidden', state !== 'pause');
+      iconPrevLoading.classList.toggle('hidden', state !== 'loading');
+      btnPreviewClip.disabled = false;
+      if (state === 'play' || state === 'loading') {
+        trimPlayhead.style.opacity = '0';
+      } else if (activeAudioDuration > 0) {
+        const ratio = THREE.MathUtils.clamp((previewAudioEl.currentTime || clipStart) / activeAudioDuration, 0, 1);
+        const stageW = trimStageWidth || (trimStage.clientWidth || 360);
+        trimPlayhead.style.transform = `translate3d(${(ratio * stageW).toFixed(1)}px, 0, 0)`;
+        trimPlayhead.style.opacity = '1';
+      }
+    }
+
+    function ensureAudioGraph() {
+      mainAudioEl.muted = false;
+      mainAudioEl.volume = 1.0;
+      if (!audioCtx) {
+        const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextCls) return;
+        audioCtx = new AudioContextCls();
+        audioSourceNode = audioCtx.createMediaElementSource(mainAudioEl);
+        audioGainNode = audioCtx.createGain();
+        audioGainNode.gain.value = isAudioMuted ? 0.0 : 1.0;
+        audioStreamDest = audioCtx.createMediaStreamDestination();
+        audioSourceNode.connect(audioGainNode);
+        audioGainNode.connect(audioCtx.destination);
+        audioGainNode.connect(audioStreamDest);
+      } else if (audioGainNode) {
+        audioGainNode.gain.value = isAudioMuted ? 0.0 : 1.0;
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch((err) => console.warn('AudioContext resume failed:', err));
+      }
+    }
+
+    function stopClipPreview() {
+      clearPendingSeek();
+      pendingPreviewStartSec = null;
+      previewToken++;
+      if (cleanupPreviewWait) {
+        cleanupPreviewWait();
+        cleanupPreviewWait = null;
+      }
+      isPreviewingClip = false;
+      previewAudioEl.pause();
+      setPreviewUI(activeTrackBlobLoading ? 'loading' : 'play');
+    }
+
+    // Strict sync with Play / Pause / Scrub / Replay / Auto-repeat shorter clips
+    function syncAudioToPlayback(playing, seekTimelineSec = null) {
+      if (isPreviewingClip && playing) {
+        stopClipPreview();
+      }
+      if (!hasPlayableMusic()) {
+        mainAudioEl.pause();
+        return;
+      }
+      const win = getEffectiveClipWindow();
+      if (win.len <= 0.05) {
+        mainAudioEl.pause();
+        return;
+      }
+      if (playing) ensureAudioGraph();
+
+      if (seekTimelineSec !== null) {
+        const offsetInClip = ((seekTimelineSec % win.len) + win.len) % win.len;
+        const targetSec = THREE.MathUtils.clamp(win.start + offsetInClip, 0, Math.max(0, activeAudioDuration - 0.05));
+        try {
+          mainAudioEl.currentTime = targetSec;
+        } catch (_) {}
+      }
+
+      if (playing) {
+        if (mainAudioEl.currentTime < win.start - 0.08 || mainAudioEl.currentTime >= win.end - 0.04) {
+          try { mainAudioEl.currentTime = win.start; } catch (_) {}
+        }
+        mainAudioEl.play().catch(() => {});
+      } else {
+        mainAudioEl.pause();
+      }
+    }
+
+    // Enforces seamless repeat inside the chosen window (never interrupts active seeks!)
+    function enforceClipWindowLoop() {
+      const el = (isPreviewingClip && curtainActive) ? previewAudioEl : mainAudioEl;
+      if (!el || el.seeking || el.readyState < 2 || el.paused) return;
+      if (!hasPlayableMusic()) return;
+      const win = getEffectiveClipWindow();
+      if (win.len <= 0.05) return;
+
+      if (isPreviewingClip && curtainActive) {
+        if (!isDraggingTrim && (el.currentTime >= win.end - 0.04 || el.ended)) {
+          try { el.currentTime = win.start; } catch (_) {}
+          el.play().catch((err) => {
+            if (err && err.name !== 'AbortError') {
+              console.warn('Preview loop play failed:', err);
+              isPreviewingClip = false;
+              setPreviewUI('play');
+            }
+          });
+        }
+        if (activeAudioDuration > 0) {
+          const ratio = THREE.MathUtils.clamp(el.currentTime / activeAudioDuration, 0, 1);
+          const stageW = trimStageWidth || (trimStage.clientWidth || 360);
+          trimPlayhead.style.transform = `translate3d(${(ratio * stageW).toFixed(1)}px, 0, 0)`;
+          trimPlayhead.style.opacity = '1';
+        }
+        return;
+      }
+
+      if (isPlaying && !curtainActive) {
+        if (el.currentTime >= win.end - 0.04 || el.ended) {
+          try { el.currentTime = win.start; } catch (_) {}
+          el.play().catch(() => {});
+        }
+      }
+    }
+
+    previewAudioEl.addEventListener('timeupdate', () => {
+      if (previewAudioEl.seeking || previewAudioEl.readyState < 2 || previewAudioEl.paused) return;
+      if (isPreviewingClip && curtainActive) {
+        enforceClipWindowLoop();
+      }
+    });
+
+    previewAudioEl.addEventListener('ended', () => {
+      if (isPreviewingClip && curtainActive) {
+        const win = getEffectiveClipWindow();
+        if (win.len > 0.05) {
+          try { previewAudioEl.currentTime = win.start; } catch (_) {}
+          previewAudioEl.play().catch(() => {});
+        }
+      }
+    });
+
+    mainAudioEl.addEventListener('timeupdate', () => {
+      if (mainAudioEl.seeking || mainAudioEl.readyState < 2 || mainAudioEl.paused) return;
+      if (isPlaying && !curtainActive) {
+        enforceClipWindowLoop();
+      }
+    });
+
+    mainAudioEl.addEventListener('ended', () => {
+      if (isPlaying && !curtainActive) {
+        const win = getEffectiveClipWindow();
+        if (win.len > 0.05) {
+          try { mainAudioEl.currentTime = win.start; } catch (_) {}
+          mainAudioEl.play().catch(() => {});
+        }
+      }
+    });
+
+    function generateFallbackPeaks(seedStr, barCount = 96) {
+      let hash = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) {
+        hash ^= seedStr.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const peaks = new Float32Array(barCount);
+      for (let i = 0; i < barCount; i++) {
+        const t = i / barCount;
+        const env = Math.sin(t * Math.PI) * 0.45 + 0.55;
+        const wave = Math.abs(Math.sin(i * 0.42 + (hash % 17)) * 0.5 + Math.cos(i * 1.13 + (hash % 31)) * 0.35);
+        peaks[i] = THREE.MathUtils.clamp(0.18 + env * wave * 0.85, 0.14, 1.0);
+      }
+      return peaks;
+    }
+
+    function abortInFlightWaveform() {
+      if (activeWaveformAbort) {
+        activeWaveformAbort.abort();
+        activeWaveformAbort = null;
+      }
+    }
+
+    function clearPendingSeek() {
+      if (pendingSeekTimer !== null) {
+        clearTimeout(pendingSeekTimer);
+        pendingSeekTimer = null;
+      }
+      pendingSeekSec = null;
+    }
+
+    function commitSeekNow(sec) {
+      clearPendingSeek();
+      if (!activeAudioReady || !Number.isFinite(sec)) return;
+      const target = THREE.MathUtils.clamp(sec, 0, Math.max(0, activeAudioDuration - 0.05));
+      try {
+        mainAudioEl.currentTime = target;
+      } catch (_) {}
+    }
+
+    function scheduleDebouncedSeek(sec, delayMs = 180) {
+      pendingSeekSec = sec;
+      if (pendingSeekTimer !== null) clearTimeout(pendingSeekTimer);
+      pendingSeekTimer = setTimeout(() => {
+        pendingSeekTimer = null;
+        if (pendingSeekSec !== null && isPreviewingClip) {
+          const target = THREE.MathUtils.clamp(pendingSeekSec, 0, Math.max(0, activeAudioDuration - 0.05));
+          pendingSeekSec = null;
+          try { mainAudioEl.currentTime = target; } catch (_) {}
+        }
+      }, delayMs);
+    }
+
+    async function decodeRealWaveform(srcUrl, token, barCount = 96, cacheKey = srcUrl) {
+      if (!srcUrl) return;
+      const key = cacheKey || srcUrl;
+      const cached = waveformCache.get(key);
+      if (cached) {
+        if (token === activeLoadToken) {
+          waveformPeaks = cached;
+          drawWaveformCanvas(true);
+        }
+        return;
+      }
+
+      abortInFlightWaveform();
+      const abortCtrl = new AbortController();
+      activeWaveformAbort = abortCtrl;
+
+      try {
+        const res = await fetch(srcUrl, { signal: abortCtrl.signal });
+        if (!res.ok) return;
+        const buf = await res.arrayBuffer();
+        if (token !== activeLoadToken || abortCtrl.signal.aborted) return;
+        const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const tmpCtx = audioCtx || (OfflineCtx ? new OfflineCtx(1, 2, 44100) : null);
+        if (!tmpCtx) return;
+        const decoded = await tmpCtx.decodeAudioData(buf.slice(0));
+        if (token !== activeLoadToken || abortCtrl.signal.aborted) return;
+        const ch = decoded.getChannelData(0);
+        const blockSize = Math.max(1, Math.floor(ch.length / barCount));
+        const peaks = new Float32Array(barCount);
+        let maxP = 0.001;
+        for (let i = 0; i < barCount; i++) {
+          let sum = 0;
+          const start = i * blockSize;
+          const step = Math.max(1, Math.floor(blockSize / 64));
+          let samples = 0;
+          for (let j = 0; j < blockSize; j += step) {
+            sum += Math.abs(ch[start + j] || 0);
+            samples++;
+          }
+          const avg = sum / Math.max(1, samples);
+          peaks[i] = avg;
+          if (avg > maxP) maxP = avg;
+        }
+        for (let i = 0; i < barCount; i++) {
+          peaks[i] = Math.max(0.12, Math.pow(peaks[i] / maxP, 0.78));
+        }
+        waveformCache.set(key, peaks);
+        waveformPeaks = peaks;
+        drawWaveformCanvas(true);
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      } finally {
+        if (activeWaveformAbort === abortCtrl) activeWaveformAbort = null;
+      }
+    }
+
+    function measureTrimStage() {
+      const rect = trimStage.getBoundingClientRect();
+      if (rect.width > 0) {
+        trimStageRect = rect;
+        trimStageWidth = rect.width;
+      }
+      return rect;
+    }
+
+    // Draw both static waveform layers ONCE per track (and on resize) — never per drag pixel!
+    function drawWaveformCanvas(force = false) {
+      if (!activeAudioReady || activeAudioDuration <= 0.1) return;
+      const rect = measureTrimStage();
+      const widthCss = rect.width || trimStageWidth || 360;
+      const heightCss = rect.height || 54;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.max(200, Math.floor(widthCss * dpr));
+      const ch = Math.max(44, Math.floor(heightCss * dpr));
+      const drawKey = `${activeAudioSrcKey}|${activeTrackLabel}`;
+
+      if (!force && drawnWaveformKey === drawKey && drawnWaveformW === cw && drawnWaveformH === ch) {
+        return;
+      }
+      drawnWaveformKey = drawKey;
+      drawnWaveformW = cw;
+      drawnWaveformH = ch;
+
+      if (waveformCanvas.width !== cw || waveformCanvas.height !== ch) {
+        waveformCanvas.width = cw;
+        waveformCanvas.height = ch;
+      }
+      if (waveformCanvasActive.width !== cw || waveformCanvasActive.height !== ch) {
+        waveformCanvasActive.width = cw;
+        waveformCanvasActive.height = ch;
+      }
+
+      const baseCtx = waveformCanvas.getContext('2d');
+      const activeCtx = waveformCanvasActive.getContext('2d');
+      baseCtx.clearRect(0, 0, cw, ch);
+      activeCtx.clearRect(0, 0, cw, ch);
+
+      const peaks = waveformPeaks || generateFallbackPeaks(activeTrackLabel || 'song');
+      const n = peaks.length;
+      const gap = 2 * dpr;
+      const barW = Math.max(1.5 * dpr, (cw - gap * (n - 1)) / n);
+
+      baseCtx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      activeCtx.fillStyle = 'rgba(255, 206, 224, 0.94)';
+
+      for (let i = 0; i < n; i++) {
+        const h = Math.max(4 * dpr, peaks[i] * (ch * 0.78));
+        const x = i * (barW + gap);
+        const y = (ch - h) * 0.5;
+        baseCtx.beginPath();
+        baseCtx.roundRect(x, y, barW, h, barW * 0.5);
+        baseCtx.fill();
+
+        activeCtx.beginPath();
+        activeCtx.roundRect(x, y, barW, h, barW * 0.5);
+        activeCtx.fill();
+      }
+    }
+
+    // Ultra-fast 60 FPS highlight-window update (GPU transform + clip-path only, zero canvas redraws!)
+    function updateTrimWindowUI(syncSlider = true) {
+      if (!activeAudioReady || activeAudioDuration <= 0.1) return;
+      const win = getEffectiveClipWindow();
+      clipStart = win.start;
+
+      const startRatio = win.start / activeAudioDuration;
+      const endRatio = win.end / activeAudioDuration;
+      const leftPct = startRatio * 100;
+      const rightInsetPct = Math.max(0, (1 - endRatio) * 100);
+      const stageW = trimStageWidth || 360;
+      const winWidthPx = Math.max(10, Math.min(stageW, (win.len / activeAudioDuration) * stageW));
+      const winLeftPx = Math.min(stageW - winWidthPx, startRatio * stageW);
+
+      waveformCanvasActive.style.clipPath = `inset(0 ${rightInsetPct.toFixed(3)}% 0 ${leftPct.toFixed(3)}%)`;
+      trimWindow.style.width = `${winWidthPx.toFixed(1)}px`;
+      trimWindow.style.transform = `translate3d(${winLeftPx.toFixed(1)}px, 0, 0)`;
+
+      const maxStart = Math.max(0, activeAudioDuration - win.len);
+      trimScrollSlider.max = maxStart.toFixed(2);
+      trimScrollSlider.disabled = maxStart < 0.05;
+      if (syncSlider) {
+        trimScrollSlider.value = win.start.toFixed(2);
+      }
+
+      const trackName = activeTrackLabel || 'Selected Song';
+      if (trackName !== lastShownTrackName) {
+        lastShownTrackName = trackName;
+        trimTrackName.textContent = trackName;
+      }
+      const startSecInt = Math.floor(win.start);
+      if (startSecInt !== lastShownStartSec) {
+        lastShownStartSec = startSecInt;
+        trimStartTime.textContent = formatMinSec(win.start);
+      }
+      const totalSecInt = Math.floor(activeAudioDuration);
+      if (totalSecInt !== lastShownTotalSec) {
+        lastShownTotalSec = totalSecInt;
+        trimTotalTime.textContent = formatMinSec(activeAudioDuration);
+      }
+      const willLoop = win.len < SEQUENCE_DURATION - 0.5;
+      const rangeText = `${formatMinSec(win.start)} – ${formatMinSec(win.end)} (${Math.round(win.len)}s${willLoop ? ' • repeats' : ''})`;
+      if (rangeText !== lastShownRangeText) {
+        lastShownRangeText = rangeText;
+        trimRangeLabel.textContent = rangeText;
+      }
+    }
+
+    function scheduleTrimWindowUI(syncSlider = true) {
+      trimSyncSlider = trimSyncSlider && syncSlider;
+      if (!syncSlider) trimSyncSlider = false;
+      if (trimRafId) return;
+      trimRafId = requestAnimationFrame(() => {
+        trimRafId = 0;
+        const shouldSync = trimSyncSlider;
+        trimSyncSlider = true;
+        updateTrimWindowUI(shouldSync);
+      });
+    }
+
+    function renderWaveformAndWindow(forceRedraw = false) {
+      if (!activeAudioReady || activeAudioDuration <= 0.1) return;
+      drawWaveformCanvas(forceRedraw);
+      updateTrimWindowUI(true);
+    }
+
+    function updateAudioMuteButtonVisibility() {
+      const show = hasPlayableMusic();
+      btnAudioToggle.classList.toggle('hidden', !show);
+      btnAudioToggle.classList.toggle('flex', show);
+    }
+
+    function abortTrackBlobFetch() {
+      if (activeTrackFetchAbort) {
+        activeTrackFetchAbort.abort();
+        activeTrackFetchAbort = null;
+      }
+    }
+
+    function applyAudioBlobUrl(blobUrl, sourceKey, token, { isFeatured = false, hasInstantMeta = false, preferredStart = 0 } = {}) {
+      if (token !== activeLoadToken) return;
+      activeTrackBlobUrl = blobUrl;
+      activeAudioSrcKey = sourceKey;
+      activeTrackBlobLoading = false;
+
+      // Point BOTH previewAudioEl and mainAudioEl to the exact same RAM blob: URL (zero double download!)
+      if (previewAudioEl.src !== blobUrl) {
+        previewAudioEl.src = blobUrl;
+        previewAudioEl.load();
+      }
+      if (mainAudioEl.src !== blobUrl) {
+        mainAudioEl.src = blobUrl;
+        mainAudioEl.load();
+      }
+      previewAudioEl.muted = isAudioMuted;
+      previewAudioEl.volume = 1.0;
+
+      const onMeta = () => {
+        if (token !== activeLoadToken) return;
+        cleanup();
+        const metaDur = Number.isFinite(previewAudioEl.duration) ? previewAudioEl.duration : 0;
+        if (metaDur > 0.1) {
+          const durationChanged = Math.abs(metaDur - activeAudioDuration) > 0.25;
+          activeAudioDuration = metaDur;
+          activeAudioReady = true;
+          if (!hasInstantMeta || durationChanged) {
+            const maxStart = Math.max(0, activeAudioDuration - Math.min(clipLengthPref, activeAudioDuration));
+            clipStart = THREE.MathUtils.clamp(preferredStart, 0, maxStart);
+          }
+          if (!hasInstantMeta) {
+            renderWaveformAndWindow(true);
+          } else if (durationChanged) {
+            updateTrimWindowUI(true);
+          }
+        }
+        if (isFeatured) {
+          const sub = document.querySelector(`[data-track-sub="${selectedFeaturedId}"]`);
+          if (sub) sub.textContent = 'Ready ✓';
+        }
+        featuredLocalHelper.classList.add('hidden');
+        featuredLocalHelper.classList.remove('flex');
+        musicTrimmerBox.classList.remove('hidden');
+        updateAudioMuteButtonVisibility();
+
+        if (!isPreviewingClip && pendingPreviewStartSec === null) {
+          setPreviewUI('play');
+        }
+      };
+
+      const onErr = () => {
+        if (token !== activeLoadToken) return;
+        cleanup();
+        setPreviewUI('play');
+      };
+
+      function cleanup() {
+        previewAudioEl.removeEventListener('loadedmetadata', onMeta);
+        previewAudioEl.removeEventListener('error', onErr);
+        if (cleanupPendingAudioListeners === cleanup) cleanupPendingAudioListeners = null;
+      }
+      cleanupPendingAudioListeners = cleanup;
+
+      if (previewAudioEl.readyState >= 1) {
+        onMeta();
+      } else {
+        previewAudioEl.addEventListener('loadedmetadata', onMeta, { once: true });
+        previewAudioEl.addEventListener('error', onErr, { once: true });
+      }
+
+      // If user already started the bloom while this track's blob was downloading, start mainAudioEl cleanly
+      if (isPlaying && !curtainActive) {
+        syncAudioToPlayback(true, timeline);
+      } else if (pendingPreviewStartSec !== null) {
+        // If user clicked Preview or released the trimmer while the blob was fetching, play immediately!
+        const autoStartSec = pendingPreviewStartSec;
+        pendingPreviewStartSec = null;
+        startClipPreview(autoStartSec);
+      } else if (!isPreviewingClip) {
+        setPreviewUI('play');
+      }
+
+      // Decode real waveform only for user-uploaded or uncached tracks
+      if (!waveformCache.has(sourceKey) && !hasInstantMeta) {
+        decodeRealWaveform(blobUrl, token, 96, sourceKey);
+      }
+    }
+
+    function loadAudioSource(srcOrUrls, label, preferredStart = 0, { isFeatured = false, silentError = false, precomputedPeaks = null, precomputedDuration = 0 } = {}) {
+      stopClipPreview();
+      clearPendingSeek();
+      abortInFlightWaveform();
+      abortTrackBlobFetch();
+      if (cleanupPendingAudioListeners) {
+        cleanupPendingAudioListeners();
+        cleanupPendingAudioListeners = null;
+      }
+      previewAudioEl.pause();
+      mainAudioEl.pause();
+      activeLoadToken++;
+      const token = activeLoadToken;
+
+      const candidates = Array.isArray(srcOrUrls) ? srcOrUrls.filter(Boolean) : [srcOrUrls].filter(Boolean);
+      activeTrackLabel = label;
+      activeAudioSrcKey = candidates[0] || '';
+      activeTrackBlobUrl = '';
+
+      const cachedPeaks = precomputedPeaks
+        ? Float32Array.from(precomputedPeaks)
+        : (candidates[0] && waveformCache.get(candidates[0])) || null;
+      const hasInstantMeta = Boolean(isFeatured && cachedPeaks && precomputedDuration > 0.1);
+
+      if (hasInstantMeta) {
+        activeAudioDuration = precomputedDuration;
+        activeAudioReady = true;
+        waveformPeaks = cachedPeaks;
+        const maxStart = Math.max(0, activeAudioDuration - Math.min(clipLengthPref, activeAudioDuration));
+        clipStart = THREE.MathUtils.clamp(preferredStart, 0, maxStart);
+
+        featuredLocalHelper.classList.add('hidden');
+        featuredLocalHelper.classList.remove('flex');
+        musicTrimmerBox.classList.remove('hidden');
+        updateAudioMuteButtonVisibility();
+        renderWaveformAndWindow(true);
+      } else {
+        activeAudioReady = false;
+        activeAudioDuration = 0;
+        waveformPeaks = cachedPeaks || generateFallbackPeaks(label || 'song');
+        updateAudioMuteButtonVisibility();
+      }
+
+      if (candidates.length === 0) {
+        activeTrackBlobLoading = false;
+        setPreviewUI('play');
+        musicTrimmerBox.classList.add('hidden');
+        updateAudioMuteButtonVisibility();
+        return;
+      }
+
+      const firstSrc = candidates[0];
+      // Local blob: URLs (user-uploaded or attached files) are already in RAM — assign directly!
+      if (firstSrc.startsWith('blob:')) {
+        applyAudioBlobUrl(firstSrc, firstSrc, token, { isFeatured, hasInstantMeta, preferredStart });
+        return;
+      }
+
+      // Cache hit in RAM — <5ms instant switch & scrubbing, zero network requests!
+      for (const u of candidates) {
+        if (trackBlobCache.has(u)) {
+          const cachedBlobUrl = trackBlobCache.get(u);
+          if (isFeatured) {
+            const sub = document.querySelector(`[data-track-sub="${selectedFeaturedId}"]`);
+            if (sub) sub.textContent = 'Ready ✓';
+          }
+          applyAudioBlobUrl(cachedBlobUrl, u, token, { isFeatured, hasInstantMeta, preferredStart });
+          return;
+        }
+      }
+
+      // First-time load: fetch once into RAM Blob (cancelling any previous fetch via AbortController)
+      activeTrackBlobLoading = true;
+      setPreviewUI('loading');
+      if (isFeatured) {
+        const sub = document.querySelector(`[data-track-sub="${selectedFeaturedId}"]`);
+        if (sub) sub.textContent = 'Loading…';
+      }
+
+      const abortCtrl = new AbortController();
+      activeTrackFetchAbort = abortCtrl;
+
+      (async () => {
+        for (const url of candidates) {
+          try {
+            const res = await fetch(url, { signal: abortCtrl.signal });
+            if (!res.ok) continue;
+            const blob = await res.blob();
+            if (token !== activeLoadToken || abortCtrl.signal.aborted) return;
+            const blobUrl = URL.createObjectURL(blob);
+            trackBlobCache.set(url, blobUrl);
+            if (url !== firstSrc) trackBlobCache.set(firstSrc, blobUrl);
+            if (activeTrackFetchAbort === abortCtrl) activeTrackFetchAbort = null;
+            applyAudioBlobUrl(blobUrl, url, token, { isFeatured, hasInstantMeta, preferredStart });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        // All candidate URLs failed
+        if (token !== activeLoadToken) return;
+        if (activeTrackFetchAbort === abortCtrl) activeTrackFetchAbort = null;
+        activeTrackBlobLoading = false;
+        pendingPreviewStartSec = null;
+        activeAudioReady = false;
+        activeAudioDuration = 0;
+        setPreviewUI('play');
+        musicTrimmerBox.classList.add('hidden');
+        updateAudioMuteButtonVisibility();
+        if (isFeatured && !silentError) {
+          featuredLocalHelper.classList.remove('hidden');
+          featuredLocalHelper.classList.add('flex');
+          featuredHelperText.innerHTML = `Attach <strong>${label}</strong> now (or put <code class="text-pink-200">${selectedFeaturedId}.mp3</code> in <code class="text-pink-200">/music/</code> for local &amp; Vercel)`;
+        }
+      })();
+    }
+
+    function selectFeaturedTrack(trackId, customStart = null, silentError = false) {
+      const t = FEATURED_TRACKS[trackId];
+      if (!t) return;
+      selectedFeaturedId = trackId;
+      musicMode = 'featured';
+      updateMusicModeTabs();
+      updateFeaturedTrackCards();
+
+      const useLocal = Boolean(t.localUrl);
+      const srcCandidates = useLocal ? [t.localUrl] : t.urls;
+      const startSec = customStart !== null ? customStart : t.defaultStart;
+      loadAudioSource(srcCandidates, t.localName || t.title, startSec, {
+        isFeatured: true,
+        silentError,
+        precomputedPeaks: useLocal ? null : t.peaks,
+        precomputedDuration: useLocal ? 0 : t.duration
+      });
+    }
+
+    function setUploadedAudioFile(file) {
+      stopClipPreview();
+      if (uploadedAudioUrl) {
+        waveformCache.delete(uploadedAudioUrl);
+        URL.revokeObjectURL(uploadedAudioUrl);
+        uploadedAudioUrl = null;
+      }
+      if (!file) {
+        uploadedAudioName = '';
+        activeAudioReady = false;
+        activeAudioDuration = 0;
+        setupAudioLabel.textContent = 'Choose Your Own Song (MP3 / WAV / M4A)';
+        btnClearAudio.classList.add('hidden');
+        musicTrimmerBox.classList.add('hidden');
+        updateAudioMuteButtonVisibility();
+        return;
+      }
+
+      uploadedAudioUrl = URL.createObjectURL(file);
+      uploadedAudioName = file.name.replace(/\.[^/.]+$/, '');
+      setupAudioLabel.textContent = file.name;
+      btnClearAudio.classList.remove('hidden');
+      loadAudioSource(uploadedAudioUrl, uploadedAudioName, 0, { isFeatured: false });
+    }
+
+    // =========================================================================
+    // 11. 5-ACT CINEMATIC CHOREOGRAPHY & CAMERA ENGINE
+    // =========================================================================
+    let timeline = 0.0;
+    let isPlaying = false;
+    let autoCamera = true;
+    let hasFinishedOnce = false;
+
+    const ACT_META = [
+      { start: 0.0,  end: 4.5,  label: 'Act 1 — Whispering Cosmos' },
+      { start: 4.5,  end: 12.5, label: 'Act 2 — Swarm Convergence' },
+      { start: 12.5, end: 21.5, label: 'Act 3 — Grand Botanical Bloom' },
+      { start: 21.5, end: 30.0, label: 'Act 4 — Intimate Macro Word Zoom' },
+      { start: 30.0, end: 38.0, label: 'Act 5 — Mirror Reflection Finale' }
+    ];
+
+    function smoothstep(edge0, edge1, x) {
+      const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    const _camPos = new THREE.Vector3();
+    const _camTgt = new THREE.Vector3();
+
+    function evaluateCinemaCamera(t, outPos, outTarget) {
+      // Act 1 (0 -> 4.5s): Wide cosmic drift
+      const p0 = new THREE.Vector3(0.0, 1.9, 12.6);
+      const t0 = new THREE.Vector3(0.0, 1.5, 0.0);
+
+      // Act 2 (4.5 -> 12.5s): Orbit inward as phrases lock into sculpted bud
+      const p1 = new THREE.Vector3(2.8, 2.2, 8.2);
+      const t1 = new THREE.Vector3(0.0, 1.35, 0.0);
+
+      // Act 3 (12.5 -> 21.5s): Elevated sweeping orbit showcasing petals unfurling
+      const bloomAng = smoothstep(12.5, 21.5, t) * 1.45;
+      const p2 = new THREE.Vector3(Math.sin(bloomAng + 0.35) * 6.8, 3.85, Math.cos(bloomAng + 0.35) * 6.8);
+      const t2 = new THREE.Vector3(0.0, 2.05, 0.0);
+
+      // Act 4 (21.5 -> 30.0s): Intimate Macro Word Zoom gliding right across readable petals
+      const macroP = smoothstep(21.5, 30.0, t);
+      const macroAng = 1.80 + macroP * 1.15;
+      const macroR = 3.15 - Math.sin(macroP * Math.PI) * 0.72;
+      const p3 = new THREE.Vector3(
+        Math.sin(macroAng) * macroR,
+        2.55 + Math.sin(macroP * Math.PI) * 0.55,
+        Math.cos(macroAng) * macroR
+      );
+      const t3 = new THREE.Vector3(
+        Math.sin(macroAng + 0.25) * 0.35,
+        2.25,
+        Math.cos(macroAng + 0.25) * 0.35
+      );
+
+      // Act 5 (30.0 -> 38.0s): Majestic Pull-Back revealing full flower + mirror floor reflection
+      const finP = smoothstep(30.0, 38.0, t);
+      const finAng = 2.95 + finP * 0.42;
+      const p4 = new THREE.Vector3(Math.sin(finAng) * 11.4, 1.35, Math.cos(finAng) * 11.4);
+      const t4 = new THREE.Vector3(0.0, -0.55, 0.0);
+
+      if (t < 4.5) {
+        const k = smoothstep(0.0, 4.5, t);
+        outPos.lerpVectors(p0, p1, k * 0.35);
+        outTarget.lerpVectors(t0, t1, k * 0.35);
+        outPos.x += Math.sin(t * 0.4) * 0.5;
+      } else if (t < 12.5) {
+        const k = smoothstep(4.5, 12.5, t);
+        outPos.lerpVectors(p0, p1, 0.35 + k * 0.65);
+        outTarget.lerpVectors(t0, t1, 0.35 + k * 0.65);
+      } else if (t < 21.5) {
+        const k = smoothstep(12.5, 16.5, t);
+        outPos.lerpVectors(p1, p2, k);
+        outTarget.lerpVectors(t1, t2, k);
+      } else if (t < 30.0) {
+        const k = smoothstep(21.5, 24.0, t);
+        outPos.lerpVectors(p2, p3, k);
+        outTarget.lerpVectors(t2, t3, k);
+      } else {
+        const k = smoothstep(30.0, 35.5, t);
+        outPos.lerpVectors(p3, p4, k);
+        outTarget.lerpVectors(t3, t4, k);
+      }
+    }
+
+    // =========================================================================
+    // 12. DOM REFERENCES, PRE-START CREATOR PANEL & RECIPIENT GIFT MODE
+    // =========================================================================
+    const nameCurtain = document.getElementById('name-curtain');
+    const curtainCreator = document.getElementById('curtain-creator');
+    const curtainRecipient = document.getElementById('curtain-recipient');
+    const nameForm = document.getElementById('name-form');
+    const inputLovedName = document.getElementById('input-loved-name');
+    const inputSenderName = document.getElementById('input-sender-name');
+    const setupLangMix = document.getElementById('setup-lang-mix');
+    const setupCustomWords = document.getElementById('setup-custom-words');
+    const tabMusicFeatured = document.getElementById('tab-music-featured');
+    const tabMusicUpload = document.getElementById('tab-music-upload');
+    const tabMusicNone = document.getElementById('tab-music-none');
+    const panelMusicFeatured = document.getElementById('panel-music-featured');
+    const panelMusicUpload = document.getElementById('panel-music-upload');
+    const featuredTrackBtns = document.querySelectorAll('#featured-tracks-grid .featured-track-btn');
+    const featuredLocalHelper = document.getElementById('featured-local-helper');
+    const featuredHelperText = document.getElementById('featured-helper-text');
+    const featuredAttachInput = document.getElementById('featured-attach-input');
+    const musicTrimmerBox = document.getElementById('music-trimmer-box');
+    const btnPreviewClip = document.getElementById('btn-preview-clip');
+    const iconPrevPlay = document.getElementById('icon-prev-play');
+    const iconPrevPause = document.getElementById('icon-prev-pause');
+    const iconPrevLoading = document.getElementById('icon-prev-loading');
+    const trimTrackName = document.getElementById('trim-track-name');
+    const trimRangeLabel = document.getElementById('trim-range-label');
+    const trimStage = document.getElementById('trim-stage');
+    const waveformCanvas = document.getElementById('waveform-canvas');
+    const waveformCanvasActive = document.getElementById('waveform-canvas-active');
+    const trimWindow = document.getElementById('trim-window');
+    const trimPlayhead = document.getElementById('trim-playhead');
+    const trimStartTime = document.getElementById('trim-start-time');
+    const trimScrollSlider = document.getElementById('trim-scroll-slider');
+    const trimTotalTime = document.getElementById('trim-total-time');
+    const clipLenBtns = document.querySelectorAll('#trim-duration-pills .cliplen-btn');
+    const setupAudioInput = document.getElementById('setup-audio-input');
+    const setupAudioLabel = document.getElementById('setup-audio-label');
+    const btnClearAudio = document.getElementById('btn-clear-audio');
+    const chkPrepareVideo = document.getElementById('chk-prepare-video');
+    const chkAutoDownload = document.getElementById('chk-auto-download');
+    const recipientHeading = document.getElementById('recipient-heading');
+    const recipientSender = document.getElementById('recipient-sender');
+    const btnOpenRose = document.getElementById('btn-open-rose');
+
+    const hudTopLeft = document.getElementById('hud-top-left');
+    const hudBottom = document.getElementById('hud-bottom');
+    const hudFlowerTitle = document.getElementById('hud-flower-title');
+    const liveActBadge = document.getElementById('live-act-badge');
+    const btnResumeCinema = document.getElementById('btn-resume-cinema');
+    const btnCleanMode = document.getElementById('btn-clean-mode');
+    const iconEyeOpen = document.getElementById('icon-eye-open');
+    const iconEyeClosed = document.getElementById('icon-eye-closed');
+
+    const btnPlayPause = document.getElementById('btn-play-pause');
+    const iconPause = document.getElementById('icon-pause');
+    const iconPlay = document.getElementById('icon-play');
+    const btnReplay = document.getElementById('btn-replay');
+    const timelineScrubber = document.getElementById('timeline-scrubber');
+    const timeDisplay = document.getElementById('time-display');
+    const btnAudioToggle = document.getElementById('btn-audio-toggle');
+    const iconAudioOn = document.getElementById('icon-audio-on');
+    const iconAudioOff = document.getElementById('icon-audio-off');
+    const btnDownloadVideo = document.getElementById('btn-download-video');
+    const downloadBtnLabel = document.getElementById('download-btn-label');
+    const btnShareLink = document.getElementById('btn-share-link');
+    const btnEditSetup = document.getElementById('btn-edit-setup');
+    const toastMsg = document.getElementById('toast-msg');
+
+    const finaleDedication = document.getElementById('finale-dedication');
+    const dedicationTo = document.getElementById('dedication-to');
+    const dedicationFrom = document.getElementById('dedication-from');
+    const actPills = document.querySelectorAll('.act-pill');
+
+    const exportBanner = document.getElementById('export-banner');
+    const exportStatusText = document.getElementById('export-status-text');
+    const exportTimeText = document.getElementById('export-time-text');
+    const exportProgressBar = document.getElementById('export-progress-bar');
+    const btnExportStopSave = document.getElementById('btn-export-stop-save');
+    const btnExportCancel = document.getElementById('btn-export-cancel');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastMsg.textContent = msg;
+      toastMsg.classList.remove('opacity-0', '-translate-y-2');
+      toastMsg.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastMsg.classList.remove('opacity-100', 'translate-y-0');
+        toastMsg.classList.add('opacity-0', '-translate-y-2');
+      }, 2800);
+    }
+
+    function updatePlayPauseIcons() {
+      iconPause.classList.toggle('hidden', !isPlaying);
+      iconPlay.classList.toggle('hidden', isPlaying);
+    }
+
+    // Palette selection
+    const paletteBtns = document.querySelectorAll('#setup-palette-swatches .palette-btn');
+    function setPaletteByKey(key, immediate = false) {
+      if (!PALETTES[key]) return;
+      activePaletteKey = key;
+      targetPalette = PALETTES[key];
+      if (immediate) {
+        Object.keys(activeColors).forEach((k) => activeColors[k].copy(targetPalette[k]));
+      }
+      paletteBtns.forEach((btn) => {
+        const active = btn.dataset.palette === key;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-white', active);
+        btn.classList.toggle('ring-offset-1', active);
+        btn.classList.toggle('ring-offset-black', active);
+        btn.classList.toggle('opacity-75', !active);
+      });
+      if (curtainActive && typeof renderStaticFrame === 'function') {
+        Object.keys(activeColors).forEach((k) => activeColors[k].copy(targetPalette[k]));
+        renderStaticFrame();
+      }
+    }
+    paletteBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setPaletteByKey(btn.dataset.palette, false));
+    });
+
+    // Flower Type selection (Rose, Tulip, Lotus, Lily)
+    const flowerBtns = document.querySelectorAll('#setup-flower-btns .flower-btn');
+    function setFlowerByKey(key) {
+      if (!FLOWER_CONFIGS[key]) return;
+      activeFlowerType = key;
+      hudFlowerTitle.textContent = `${FLOWER_CONFIGS[key].label.toUpperCase()} BLOOM`;
+      flowerBtns.forEach((b) => {
+        const active = b.dataset.flower === key;
+        b.className = active
+          ? 'flower-btn py-2 px-1 rounded-xl text-xs bg-pink-300/20 text-pink-100 border border-pink-300/50 font-medium transition flex flex-col items-center gap-0.5'
+          : 'flower-btn py-2 px-1 rounded-xl text-xs bg-white/5 hover:bg-white/15 text-white/70 border border-white/10 transition flex flex-col items-center gap-0.5';
+      });
+    }
+    flowerBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setFlowerByKey(btn.dataset.flower));
+    });
+
+    // Word Density selection
+    const densityBtns = document.querySelectorAll('#setup-density-btns .density-btn');
+    function setDensityByValue(val) {
+      const n = Number(val);
+      if (![38000, 55000, 68000].includes(n)) return;
+      activeDensity = n;
+      densityBtns.forEach((b) => {
+        const active = Number(b.dataset.density) === n;
+        b.className = active
+          ? 'density-btn py-2 rounded-xl text-[11px] bg-pink-300/20 text-pink-100 border border-pink-300/45 font-medium transition'
+          : 'density-btn py-2 rounded-xl text-[11px] bg-white/5 hover:bg-white/15 text-white/70 transition border border-white/10';
+      });
+    }
+    densityBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setDensityByValue(btn.dataset.density));
+    });
+
+    // Music Studio Tabs, 4 Featured Songs, Upload & Instagram-Note Waveform Trimmer
+    function updateMusicModeTabs() {
+      const setTab = (el, active) => {
+        el.className = active
+          ? 'px-2.5 py-1 rounded-lg bg-pink-300/20 text-pink-100 font-medium transition'
+          : 'px-2.5 py-1 rounded-lg text-white/60 hover:text-white transition';
+      };
+      setTab(tabMusicFeatured, musicMode === 'featured');
+      setTab(tabMusicUpload, musicMode === 'upload');
+      setTab(tabMusicNone, musicMode === 'none');
+
+      panelMusicFeatured.classList.toggle('hidden', musicMode !== 'featured');
+      panelMusicUpload.classList.toggle('hidden', musicMode !== 'upload');
+      panelMusicUpload.classList.toggle('flex', musicMode === 'upload');
+
+      if (musicMode === 'none') {
+        abortTrackBlobFetch();
+        activeTrackBlobLoading = false;
+        stopClipPreview();
+        previewAudioEl.pause();
+        mainAudioEl.pause();
+        musicTrimmerBox.classList.add('hidden');
+        updateAudioMuteButtonVisibility();
+      }
+    }
+
+    function updateFeaturedTrackCards() {
+      featuredTrackBtns.forEach((btn) => {
+        const id = btn.dataset.track;
+        const active = musicMode === 'featured' && selectedFeaturedId === id;
+        const dot = btn.querySelector(`[data-track-dot="${id}"]`);
+        btn.className = active
+          ? 'featured-track-btn text-left px-2.5 py-2 rounded-xl bg-pink-300/20 border border-pink-300/50 transition flex items-center justify-between gap-1.5'
+          : 'featured-track-btn text-left px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 transition flex items-center justify-between gap-1.5';
+        if (dot) {
+          const loaded = Boolean(FEATURED_TRACKS[id]?.localUrl);
+          dot.className = active
+            ? 'w-2 h-2 rounded-full bg-pink-300 shadow-[0_0_8px_#f9a8d4] shrink-0'
+            : loaded
+              ? 'w-1.5 h-1.5 rounded-full bg-emerald-300/80 shrink-0'
+              : 'w-1.5 h-1.5 rounded-full bg-white/25 shrink-0';
+        }
+      });
+    }
+
+    function setClipLengthPref(sec) {
+      clipLengthPref = THREE.MathUtils.clamp(Number(sec) || 30, 5, SEQUENCE_DURATION);
+      clipLenBtns.forEach((b) => {
+        const active = Number(b.dataset.cliplen) === clipLengthPref;
+        b.className = active
+          ? 'cliplen-btn px-1.5 py-0.5 rounded-md text-[10px] bg-pink-300/25 text-pink-100 border border-pink-300/45 font-medium transition'
+          : 'cliplen-btn px-1.5 py-0.5 rounded-md text-[10px] bg-white/5 hover:bg-white/15 text-white/65 border border-white/10 transition';
+      });
+      if (activeAudioReady) {
+        updateTrimWindowUI(true);
+        if (isPreviewingClip) {
+          const win = getEffectiveClipWindow();
+          startClipPreview(win.start);
+        }
+      }
+    }
+
+    tabMusicFeatured.addEventListener('click', () => {
+      musicMode = 'featured';
+      updateMusicModeTabs();
+      selectFeaturedTrack(selectedFeaturedId);
+    });
+
+    tabMusicUpload.addEventListener('click', () => {
+      stopClipPreview();
+      musicMode = 'upload';
+      updateMusicModeTabs();
+      if (uploadedAudioUrl) {
+        loadAudioSource(uploadedAudioUrl, uploadedAudioName, clipStart, { isFeatured: false });
+      } else {
+        activeAudioReady = false;
+        musicTrimmerBox.classList.add('hidden');
+        updateAudioMuteButtonVisibility();
+      }
+    });
+
+    tabMusicNone.addEventListener('click', () => {
+      musicMode = 'none';
+      updateMusicModeTabs();
+    });
+
+    featuredTrackBtns.forEach((btn) => {
+      btn.addEventListener('click', () => selectFeaturedTrack(btn.dataset.track));
+    });
+
+    // Attach 1 or all 4 local MP3s directly in preview to test Featured Songs immediately
+    featuredAttachInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const trackKeys = ['track1', 'track2', 'track3', 'track4'];
+      if (files.length === 1) {
+        const f = files[0];
+        const t = FEATURED_TRACKS[selectedFeaturedId];
+        if (t.localUrl) URL.revokeObjectURL(t.localUrl);
+        t.localUrl = URL.createObjectURL(f);
+        t.localName = f.name.replace(/\.[^/.]+$/, '');
+        const sub = document.querySelector(`[data-track-sub="${selectedFeaturedId}"]`);
+        if (sub) sub.textContent = 'Ready ✓';
+        selectFeaturedTrack(selectedFeaturedId, 0);
+      } else {
+        files.slice(0, 4).forEach((f, idx) => {
+          const key = trackKeys[idx];
+          const t = FEATURED_TRACKS[key];
+          if (t.localUrl) URL.revokeObjectURL(t.localUrl);
+          t.localUrl = URL.createObjectURL(f);
+          t.localName = f.name.replace(/\.[^/.]+$/, '');
+          const sub = document.querySelector(`[data-track-sub="${key}"]`);
+          if (sub) sub.textContent = 'Ready ✓';
+        });
+        selectFeaturedTrack(selectedFeaturedId, 0);
+        showToast(`Loaded ${Math.min(4, files.length)} tracks for preview!`);
+      }
+      featuredAttachInput.value = '';
+    });
+
+    clipLenBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setClipLengthPref(Number(btn.dataset.cliplen)));
+    });
+
+    // Instagram-Note-Style Dragging on Waveform Stage + Horizontal Slider Sync (60 FPS, zero seek floods)
+    function setClipStartFromRatio(centerRatio) {
+      if (!activeAudioReady || activeAudioDuration <= 0.1) return;
+      const winLen = Math.min(clipLengthPref, activeAudioDuration);
+      const maxStart = Math.max(0, activeAudioDuration - winLen);
+      clipStart = THREE.MathUtils.clamp(centerRatio * activeAudioDuration - winLen * 0.5, 0, maxStart);
+      scheduleTrimWindowUI(true);
+    }
+
+    function handleTrimPointer(clientX) {
+      const rect = trimStageRect;
+      if (!rect || rect.width <= 0) return;
+      const ratio = THREE.MathUtils.clamp((clientX - rect.left) / rect.width, 0, 1);
+      setClipStartFromRatio(ratio);
+    }
+
+    trimStage.addEventListener('pointerdown', (e) => {
+      if (!activeAudioReady) return;
+      isDraggingTrim = true;
+      clearPendingSeek();
+      measureTrimStage();
+      trimStage.setPointerCapture(e.pointerId);
+      handleTrimPointer(e.clientX);
+    });
+    trimStage.addEventListener('pointermove', (e) => {
+      if (!isDraggingTrim) return;
+      handleTrimPointer(e.clientX);
+    });
+    const endTrimDrag = () => {
+      if (!isDraggingTrim) return;
+      isDraggingTrim = false;
+      updateTrimWindowUI(true);
+      if (activeAudioReady) {
+        // Always seek to selected start and auto-preview on release (Instagram Notes behavior)
+        startClipPreview(clipStart);
+      }
+    };
+    trimStage.addEventListener('pointerup', endTrimDrag);
+    trimStage.addEventListener('pointercancel', endTrimDrag);
+
+    trimScrollSlider.addEventListener('input', () => {
+      if (!activeAudioReady) return;
+      clipStart = parseFloat(trimScrollSlider.value) || 0;
+      scheduleTrimWindowUI(false);
+    });
+    trimScrollSlider.addEventListener('change', () => {
+      if (!activeAudioReady) return;
+      clipStart = parseFloat(trimScrollSlider.value) || 0;
+      updateTrimWindowUI(false);
+      // Seek to released position and auto-preview immediately inside the user gesture
+      startClipPreview(clipStart);
+    });
+
+    function startClipPreview(targetStart = null) {
+      if (!hasPlayableMusic()) return;
+      if (cleanupPreviewWait) {
+        cleanupPreviewWait();
+        cleanupPreviewWait = null;
+      }
+      clearPendingSeek();
+      previewToken++;
+      const token = previewToken;
+
+      const win = getEffectiveClipWindow();
+      const target = targetStart !== null
+        ? THREE.MathUtils.clamp(targetStart, 0, Math.max(0, activeAudioDuration - 0.05))
+        : win.start;
+
+      // If blob is still downloading into RAM, queue auto-play immediately when it finishes!
+      if (activeTrackBlobLoading || !activeTrackBlobUrl) {
+        pendingPreviewStartSec = target;
+        isPreviewingClip = false;
+        setPreviewUI('loading');
+        return;
+      }
+
+      mainAudioEl.pause();
+      previewAudioEl.muted = isAudioMuted;
+      previewAudioEl.volume = 1.0;
+
+      if (previewAudioEl.src !== activeTrackBlobUrl) {
+        previewAudioEl.src = activeTrackBlobUrl;
+        previewAudioEl.load();
+      }
+
+      isPreviewingClip = true;
+      setPreviewUI('pause');
+      if (typeof startRenderLoop === 'function') startRenderLoop();
+
+      const handlePlayRejection = (err) => {
+        if (token !== previewToken) return;
+        if (err && err.name === 'AbortError') return;
+        console.warn('Preview playback failed:', err);
+        isPreviewingClip = false;
+        setPreviewUI('play');
+      };
+
+      const seekAndPlay = () => {
+        if (token !== previewToken) return;
+        previewAudioEl.muted = isAudioMuted;
+        previewAudioEl.volume = 1.0;
+        if (!previewAudioEl.seeking && Math.abs(previewAudioEl.currentTime - target) > 0.05) {
+          try { previewAudioEl.currentTime = target; } catch (_) {}
+        }
+        const playPromise = previewAudioEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(handlePlayRejection);
+        }
+      };
+
+      if (previewAudioEl.readyState >= 1) {
+        // RAM blob: URL seeks in <5ms synchronously inside the user interaction handler!
+        seekAndPlay();
+      } else {
+        const onReady = () => {
+          if (cleanupPreviewWait) {
+            cleanupPreviewWait();
+            cleanupPreviewWait = null;
+          }
+          seekAndPlay();
+        };
+        const cleanupWait = () => {
+          previewAudioEl.removeEventListener('loadedmetadata', onReady);
+          previewAudioEl.removeEventListener('canplay', onReady);
+        };
+        cleanupPreviewWait = cleanupWait;
+        previewAudioEl.addEventListener('loadedmetadata', onReady, { once: true });
+        previewAudioEl.addEventListener('canplay', onReady, { once: true });
+        const unlockPromise = previewAudioEl.play();
+        if (unlockPromise && typeof unlockPromise.catch === 'function') {
+          unlockPromise.catch((err) => {
+            if (token !== previewToken) return;
+            if (err && (err.name === 'AbortError' || err.name === 'NotSupportedError')) return;
+            handlePlayRejection(err);
+          });
+        }
+      }
+    }
+
+    function toggleClipPreview(forcePlay = null) {
+      if (!hasPlayableMusic()) return;
+      if (activeTrackBlobLoading && pendingPreviewStartSec !== null && forcePlay === null) {
+        pendingPreviewStartSec = null;
+        return;
+      }
+      const next = forcePlay !== null ? forcePlay : !isPreviewingClip;
+      if (!next) {
+        stopClipPreview();
+        return;
+      }
+      startClipPreview(null);
+    }
+
+    btnPreviewClip.addEventListener('click', () => toggleClipPreview());
+
+    // Upload Your Own Music File
+    setupAudioInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) {
+        musicMode = 'upload';
+        updateMusicModeTabs();
+        setUploadedAudioFile(file);
+      }
+    });
+    btnClearAudio.addEventListener('click', () => {
+      setupAudioInput.value = '';
+      setUploadedAudioFile(null);
+    });
+
+    btnAudioToggle.addEventListener('click', () => {
+      if (!hasPlayableMusic()) return;
+      isAudioMuted = !isAudioMuted;
+      previewAudioEl.muted = isAudioMuted;
+      if (audioGainNode) {
+        audioGainNode.gain.value = isAudioMuted ? 0.0 : 1.0;
+      } else {
+        mainAudioEl.muted = isAudioMuted;
+      }
+      iconAudioOn.classList.toggle('hidden', isAudioMuted);
+      iconAudioOff.classList.add('hidden');
+      if (isAudioMuted) iconAudioOff.classList.remove('hidden');
+    });
+
+    // =========================================================================
+    // 13. 1-CLICK PERSONALIZED VIDEO CAPTURE & DOWNLOAD ENGINE
+    // =========================================================================
+    const videoCanvas = document.createElement('canvas');
+    const videoCtx = videoCanvas.getContext('2d');
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let cachedVideoBlob = null;
+    let cachedVideoExt = 'webm';
+    let isCapturingVideo = false;
+    let isExplicitExport = false;
+    let captureCanceled = false;
+
+    function getBestRecorderMime() {
+      const candidates = [
+        { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
+        { mime: 'video/mp4', ext: 'mp4' },
+        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+        { mime: 'video/webm', ext: 'webm' }
+      ];
+      if (typeof MediaRecorder === 'undefined') return null;
+      for (const c of candidates) {
+        if (MediaRecorder.isTypeSupported(c.mime)) return c;
+      }
+      return { mime: '', ext: 'webm' };
+    }
+
+    function updateDownloadBtnLabel() {
+      if (cachedVideoBlob) {
+        downloadBtnLabel.textContent = 'Download Video ✓';
+      } else if (isCapturingVideo) {
+        downloadBtnLabel.textContent = 'Download Video';
+      } else {
+        downloadBtnLabel.textContent = 'Download Video';
+      }
+    }
+
+    function invalidateCachedVideo() {
+      cachedVideoBlob = null;
+      updateDownloadBtnLabel();
+    }
+
+    function triggerBlobDownload(blob, ext) {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeName = (activeLovedName || 'eternal').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'eternal';
+      a.href = url;
+      a.download = `${activeFlowerType}-bloom-${safeName}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 12000);
+      showToast(`Downloaded ${activeFlowerType}-bloom-${safeName}.${ext}!`);
+    }
+
+    function stopVideoCapture({ save = false, downloadImmediately = false } = {}) {
+      if (!isCapturingVideo || !mediaRecorder) return;
+      captureCanceled = !save;
+      isCapturingVideo = false;
+      exportBanner.classList.add('hidden');
+      exportBanner.classList.remove('flex');
+      const shouldDownload = downloadImmediately || isExplicitExport || autoDownloadOnFinish;
+      const rec = mediaRecorder;
+      mediaRecorder = null;
+
+      rec.onstop = () => {
+        if (!captureCanceled && recordedChunks.length > 0) {
+          cachedVideoBlob = new Blob(recordedChunks, { type: rec.mimeType || 'video/webm' });
+          updateDownloadBtnLabel();
+          if (shouldDownload) {
+            triggerBlobDownload(cachedVideoBlob, cachedVideoExt);
+          }
+        }
+        isExplicitExport = false;
+      };
+
+      try {
+        if (rec.state !== 'inactive') rec.stop();
+      } catch (_) {}
+    }
+
+    function startVideoCapture({ explicit = false } = {}) {
+      if (isCapturingVideo) stopVideoCapture({ save: false });
+      const fmt = getBestRecorderMime();
+      if (!fmt) {
+        if (explicit) showToast('Video recording is not supported in this browser.');
+        return;
+      }
+
+      const srcCanvas = renderer.domElement;
+      const maxW = 1280;
+      const scale = Math.min(1, maxW / Math.max(1, srcCanvas.width));
+      videoCanvas.width = Math.max(2, Math.floor(srcCanvas.width * scale) & ~1);
+      videoCanvas.height = Math.max(2, Math.floor(srcCanvas.height * scale) & ~1);
+
+      cachedVideoBlob = null;
+      cachedVideoExt = fmt.ext;
+      recordedChunks = [];
+      captureCanceled = false;
+      isExplicitExport = explicit;
+
+      try {
+        const stream = videoCanvas.captureStream(30);
+        if (hasPlayableMusic()) {
+          ensureAudioGraph();
+          if (audioStreamDest && audioStreamDest.stream) {
+            audioStreamDest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+          }
+        }
+
+        const opts = { videoBitsPerSecond: 6500000 };
+        if (fmt.mime) opts.mimeType = fmt.mime;
+        mediaRecorder = new MediaRecorder(stream, opts);
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+        };
+        mediaRecorder.start(250);
+        isCapturingVideo = true;
+
+        if (explicit) {
+          exportStatusText.textContent = 'Preparing Video...';
+          exportBanner.classList.remove('hidden');
+          exportBanner.classList.add('flex');
+        }
+        updateDownloadBtnLabel();
+      } catch (_) {
+        isCapturingVideo = false;
+        if (explicit) showToast('Could not start video capture in this browser.');
+      }
+    }
+
+    // Composites each rendered WebGL frame + Act 5 personalized dedication cleanly onto videoCanvas
+    function drawCompositeVideoFrame(dedicationAlpha) {
+      if (!isCapturingVideo) return;
+      const w = videoCanvas.width;
+      const h = videoCanvas.height;
+      videoCtx.drawImage(renderer.domElement, 0, 0, w, h);
+
+      if (dedicationAlpha > 0.01 && (activeLovedName || activeSenderName)) {
+        videoCtx.save();
+        videoCtx.globalAlpha = dedicationAlpha;
+        videoCtx.textAlign = 'center';
+        videoCtx.textBaseline = 'middle';
+        videoCtx.shadowColor = 'rgba(255, 160, 195, 0.55)';
+        videoCtx.shadowBlur = 18;
+
+        if (activeLovedName) {
+          const titlePx = Math.round(Math.min(w, h) * 0.068);
+          videoCtx.font = `italic 500 ${titlePx}px "Cormorant Garamond", Georgia, serif`;
+          videoCtx.fillStyle = 'rgba(255, 232, 241, 0.94)';
+          videoCtx.fillText(`For ${activeLovedName}`, w * 0.5, h * 0.80);
+        }
+        if (activeSenderName) {
+          const subPx = Math.round(Math.min(w, h) * 0.022);
+          videoCtx.font = `500 ${subPx}px "Plus Jakarta Sans", sans-serif`;
+          videoCtx.fillStyle = 'rgba(251, 207, 232, 0.72)';
+          videoCtx.fillText(`— ${activeSenderName.toUpperCase()}`, w * 0.5, h * 0.86);
+        }
+        videoCtx.restore();
+      }
+
+      if (isExplicitExport) {
+        const pct = Math.min(100, (timeline / SEQUENCE_DURATION) * 100);
+        exportProgressBar.style.width = `${pct.toFixed(1)}%`;
+        exportTimeText.textContent = `${timeline.toFixed(1).padStart(4, '0')}s / ${SEQUENCE_DURATION.toFixed(1)}s`;
+      }
+    }
+
+    // =========================================================================
+    // 14. GIFT SHARING, LAUNCH FLOW & PRESENTATION CONTROLS
+    // =========================================================================
+    function buildShareableGiftUrl() {
+      const base = window.location.origin + window.location.pathname;
+      const params = new URLSearchParams();
+      if (activeLovedName) params.set('to', activeLovedName);
+      if (activeSenderName) params.set('from', activeSenderName);
+      if (activeFlowerType && activeFlowerType !== 'rose') params.set('f', activeFlowerType);
+      if (activePaletteKey && activePaletteKey !== 'blush') params.set('p', activePaletteKey);
+      if (activeLangMix && activeLangMix !== 'default') params.set('lang', activeLangMix);
+      if (activeCustomWords.length > 0) {
+        params.set('w', activeCustomWords.slice(0, 24).join('|').slice(0, 420));
+      }
+      if (musicMode === 'featured' && FEATURED_TRACKS[selectedFeaturedId]) {
+        const win = getEffectiveClipWindow();
+        params.set('m', selectedFeaturedId);
+        if (win.start > 0.1) params.set('ms', win.start.toFixed(1));
+        if (clipLengthPref !== 30) params.set('ml', String(Math.round(clipLengthPref)));
+      }
+      if (!activeLovedName) params.set('gift', '1');
+      return `${base}?${params.toString()}`;
+    }
+
+    function applyRecipientLockUI() {
+      btnShareLink.classList.toggle('hidden', isRecipientMode);
+      btnEditSetup.classList.toggle('hidden', isRecipientMode);
+    }
+
+    function showCurtain(mode = 'creator') {
+      curtainActive = true;
+      isPlaying = false;
+      updatePlayPauseIcons();
+      stopClipPreview();
+      syncAudioToPlayback(false);
+      if (isCapturingVideo) stopVideoCapture({ save: false });
+
+      if (mode === 'recipient') {
+        const flowerCfg = FLOWER_CONFIGS[activeFlowerType] || FLOWER_CONFIGS.rose;
+        const flowerLower = flowerCfg.label.toLowerCase();
+        curtainCreator.classList.add('hidden');
+        curtainRecipient.classList.remove('hidden');
+        curtainRecipient.classList.add('flex');
+        recipientHeading.textContent = activeLovedName
+          ? `A ${flowerLower} woven for ${activeLovedName}`
+          : `A ${flowerLower} woven for You`;
+        btnOpenRose.textContent = `Open Your ${flowerCfg.label}`;
+        if (activeSenderName) {
+          recipientSender.textContent = `from ${activeSenderName}`;
+          recipientSender.classList.remove('hidden');
+        } else {
+          recipientSender.classList.add('hidden');
+        }
+      } else {
+        curtainRecipient.classList.add('hidden');
+        curtainRecipient.classList.remove('flex');
+        curtainCreator.classList.remove('hidden');
+        setFlowerByKey(activeFlowerType);
+        inputLovedName.value = activeLovedName;
+        inputSenderName.value = activeSenderName;
+        setupLangMix.value = activeLangMix;
+        setupCustomWords.value = activeCustomWords.join(', ');
+        chkPrepareVideo.checked = prepareVideoOnPlay;
+        chkAutoDownload.checked = autoDownloadOnFinish;
+        updateMusicModeTabs();
+        updateFeaturedTrackCards();
+        if (activeAudioReady) {
+          setTimeout(() => renderWaveformAndWindow(true), 40);
+        }
+      }
+
+      nameCurtain.classList.remove('opacity-0', 'pointer-events-none');
+      nameCurtain.classList.add('opacity-100');
+    }
+
+    function hideCurtain() {
+      curtainActive = false;
+      nameCurtain.classList.add('opacity-0', 'pointer-events-none');
+      nameCurtain.classList.remove('opacity-100');
+      // Flush paused clock delta so resuming the 60 FPS WebGL loop never jumps
+      clock.getDelta();
+      startRenderLoop();
+    }
+
+    function launchBloomExperience({ fromCreator = true } = {}) {
+      if (fromCreator) {
+        activeLovedName = (inputLovedName.value || '').trim().slice(0, 24);
+        activeSenderName = (inputSenderName.value || '').trim().slice(0, 24);
+        activeLangMix = setupLangMix.value || 'default';
+        const rawCustom = (setupCustomWords.value || '').trim();
+        activeCustomWords = rawCustom
+          ? rawCustom.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean)
+          : [];
+        prepareVideoOnPlay = chkPrepareVideo.checked;
+        autoDownloadOnFinish = chkAutoDownload.checked;
+      }
+
+      const flowerLabel = (FLOWER_CONFIGS[activeFlowerType] || FLOWER_CONFIGS.rose).label;
+      hudFlowerTitle.textContent = `${flowerLabel.toUpperCase()} BLOOM`;
+      document.title = activeLovedName
+        ? `For ${activeLovedName} — Eternal ${flowerLabel}`
+        : `ISHQ • Multilingual 3D ${flowerLabel} Bloom`;
+      dedicationTo.textContent = activeLovedName ? `For ${activeLovedName}` : '';
+      dedicationFrom.textContent = activeSenderName ? `— ${activeSenderName}` : '';
+
+      if (builtFlowerType !== activeFlowerType) {
+        buildVelvetCore();
+        buildRoseSystem(activeDensity);
+      } else if (builtDensity !== activeDensity) {
+        buildRoseSystem(activeDensity);
+      }
+
+      const phrases64 = activeCustomWords.length > 0
+        ? buildWeightedPhrases('custom', activeCustomWords, activeLovedName)
+        : buildWeightedPhrases(activeLangMix, null, activeLovedName);
+      applyAtlasPhrases(phrases64);
+
+      stopClipPreview();
+      hideCurtain();
+      invalidateCachedVideo();
+
+      timeline = 0.0;
+      hasFinishedOnce = false;
+      autoCamera = true;
+      btnResumeCinema.classList.add('hidden');
+      isPlaying = true;
+      updatePlayPauseIcons();
+
+      syncAudioToPlayback(true, 0.0);
+      if (prepareVideoOnPlay) {
+        startVideoCapture({ explicit: false });
+      }
+    }
+
+    nameForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      launchBloomExperience({ fromCreator: true });
+    });
+
+    btnOpenRose.addEventListener('click', () => {
+      launchBloomExperience({ fromCreator: false });
+    });
+
+    // Manual orbit pauses auto-cinema & shows Resume Cinema pill
+    controls.addEventListener('start', () => {
+      if (autoCamera) {
+        autoCamera = false;
+        btnResumeCinema.classList.remove('hidden');
+      }
+    });
+
+    btnResumeCinema.addEventListener('click', () => {
+      autoCamera = true;
+      btnResumeCinema.classList.add('hidden');
+    });
+
+    // Play / Pause (never auto-replays after ending; restarts cleanly if pressed at 38s)
+    btnPlayPause.addEventListener('click', () => {
+      if (timeline >= SEQUENCE_DURATION - 0.02) {
+        timeline = 0.0;
+        hasFinishedOnce = false;
+        autoCamera = true;
+        btnResumeCinema.classList.add('hidden');
+        isPlaying = true;
+        syncAudioToPlayback(true, 0.0);
+        if (prepareVideoOnPlay && !cachedVideoBlob) {
+          startVideoCapture({ explicit: false });
+        }
+      } else {
+        isPlaying = !isPlaying;
+        syncAudioToPlayback(isPlaying);
+      }
+      updatePlayPauseIcons();
+    });
+
+    // Replay from 0.0s
+    btnReplay.addEventListener('click', () => {
+      timeline = 0.0;
+      hasFinishedOnce = false;
+      autoCamera = true;
+      btnResumeCinema.classList.add('hidden');
+      isPlaying = true;
+      updatePlayPauseIcons();
+      syncAudioToPlayback(true, 0.0);
+      if (prepareVideoOnPlay && !cachedVideoBlob) {
+        startVideoCapture({ explicit: false });
+      }
+    });
+
+    // Timeline Scrubbing
+    timelineScrubber.addEventListener('input', () => {
+      timeline = parseFloat(timelineScrubber.value) || 0;
+      if (isCapturingVideo && !isExplicitExport) {
+        stopVideoCapture({ save: false });
+      }
+      if (hasPlayableMusic()) {
+        syncAudioToPlayback(isPlaying, timeline);
+      }
+    });
+
+    // Act Jump Pills
+    actPills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const idx = Number(pill.dataset.act) || 0;
+        const targetAct = ACT_META[idx] || ACT_META[0];
+        timeline = targetAct.start;
+        hasFinishedOnce = false;
+        autoCamera = true;
+        btnResumeCinema.classList.add('hidden');
+        if (isCapturingVideo && !isExplicitExport) {
+          stopVideoCapture({ save: false });
+        }
+        if (hasPlayableMusic()) {
+          syncAudioToPlayback(isPlaying, timeline);
+        }
+      });
+    });
+
+    // 1-Click Download Video Button
+    btnDownloadVideo.addEventListener('click', () => {
+      if (cachedVideoBlob) {
+        triggerBlobDownload(cachedVideoBlob, cachedVideoExt);
+        return;
+      }
+      if (isCapturingVideo && timeline > 2.5 && !isExplicitExport) {
+        stopVideoCapture({ save: true, downloadImmediately: true });
+        return;
+      }
+      // Start fresh clean capture from 0s -> 38s
+      timeline = 0.0;
+      hasFinishedOnce = false;
+      autoCamera = true;
+      btnResumeCinema.classList.add('hidden');
+      isPlaying = true;
+      updatePlayPauseIcons();
+      syncAudioToPlayback(true, 0.0);
+      startVideoCapture({ explicit: true });
+    });
+
+    btnExportStopSave.addEventListener('click', () => {
+      stopVideoCapture({ save: true, downloadImmediately: true });
+    });
+    btnExportCancel.addEventListener('click', () => {
+      stopVideoCapture({ save: false, downloadImmediately: false });
+      showToast('Video export canceled.');
+    });
+
+    // Share Gift Link (Creator-only)
+    btnShareLink.addEventListener('click', async () => {
+      const url = buildShareableGiftUrl();
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Gift link copied! Recipients see only their bloom.');
+      } catch (_) {
+        const tmp = document.createElement('textarea');
+        tmp.value = url;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        document.body.removeChild(tmp);
+        showToast('Gift link copied!');
+      }
+    });
+
+    // Back to Setup Panel (Creator-only)
+    btnEditSetup.addEventListener('click', () => {
+      if (isRecipientMode) return;
+      showCurtain('creator');
+    });
+
+    // Clean Mode Toggle (Press H)
+    let isCleanMode = false;
+    function toggleCleanMode() {
+      isCleanMode = !isCleanMode;
+      hudTopLeft.classList.toggle('hud-hidden', isCleanMode);
+      hudBottom.classList.toggle('hud-hidden', isCleanMode);
+      iconEyeOpen.classList.toggle('hidden', isCleanMode);
+      iconEyeClosed.classList.toggle('hidden', !isCleanMode);
+    }
+    btnCleanMode.addEventListener('click', toggleCleanMode);
+
+    window.addEventListener('keydown', (e) => {
+      if (curtainActive) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        btnPlayPause.click();
+      } else if (e.key === 'h' || e.key === 'H') {
+        toggleCleanMode();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+      updateDisplaySizing();
+      if (curtainActive) {
+        if (activeAudioReady) renderWaveformAndWindow(true);
+        if (roseMat) renderStaticFrame();
+      }
+    });
+
+    // =========================================================================
+    // 15. ANIMATION LOOP & BOOT SEQUENCE
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let currentActIdx = -1;
+    let renderLoopRunning = false;
+
+    function renderStaticFrame() {
+      if (!composer) return;
+      composer.render();
+    }
+
+    function startRenderLoop() {
+      if (renderLoopRunning) return;
+      renderLoopRunning = true;
+      requestAnimationFrame(animate);
+    }
+
+    function animate() {
+      if (curtainActive) {
+        // Keep only lightweight clip-preview playhead updates while setup panel is open (0 WebGL renders!)
+        if (isPreviewingClip) {
+          enforceClipWindowLoop();
+          requestAnimationFrame(animate);
+        } else {
+          renderLoopRunning = false;
+        }
+        return;
+      }
+
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // Advance timeline cleanly once from 0.0s to 38.0s (NO auto-replay!)
+      if (isPlaying && !curtainActive) {
+        timeline += dt;
+        if (timeline >= SEQUENCE_DURATION) {
+          timeline = SEQUENCE_DURATION;
+          isPlaying = false;
+          hasFinishedOnce = true;
+          updatePlayPauseIcons();
+          syncAudioToPlayback(false);
+          if (isCapturingVideo) {
+            stopVideoCapture({ save: true, downloadImmediately: isExplicitExport || autoDownloadOnFinish });
+          }
+        }
+      }
+
+      // Smooth palette color transitions
+      const lerpAmt = Math.min(1, dt * 4.5);
+      Object.keys(activeColors).forEach((k) => {
+        activeColors[k].lerp(targetPalette[k], lerpAmt);
+      });
+
+      // Decay cursor ripple softly
+      rippleStrength = Math.max(0.0, rippleStrength - dt * 1.45);
+
+      // Compute sequence morph weights (assembly completes cleanly before bloom begins)
+      const assemble = smoothstep(3.8, 12.0, timeline);
+      const bloom = smoothstep(12.4, 21.8, timeline);
+      const coreOpacity = 0.94;
+      const heroFade = 1.0 - smoothstep(2.6, 6.2, timeline);
+      const dedicationAlpha = smoothstep(31.2, 34.4, timeline);
+
+      // Update uniforms
+      if (coreMat) {
+        coreMat.uniforms.uTime.value = elapsed;
+        coreMat.uniforms.uAssemble.value = assemble;
+        coreMat.uniforms.uBloom.value = bloom;
+        coreMat.uniforms.uOpacity.value = coreOpacity;
+        // Only write to depth buffer once words & core have fully locked in (prevents ghost cutout)
+        coreMat.depthWrite = assemble >= 0.97;
+      }
+      if (coreReflectionMat) {
+        coreReflectionMat.uniforms.uTime.value = elapsed;
+        coreReflectionMat.uniforms.uAssemble.value = assemble;
+        coreReflectionMat.uniforms.uBloom.value = bloom;
+        coreReflectionMat.uniforms.uOpacity.value = coreOpacity;
+      }
+      if (roseMat) {
+        roseMat.uniforms.uTime.value = elapsed;
+        roseMat.uniforms.uAssemble.value = assemble;
+        roseMat.uniforms.uBloom.value = bloom;
+        roseMat.uniforms.uRippleStrength.value = rippleStrength;
+      }
+      if (reflectionMat) {
+        reflectionMat.uniforms.uTime.value = elapsed;
+        reflectionMat.uniforms.uAssemble.value = assemble;
+        reflectionMat.uniforms.uBloom.value = bloom;
+        reflectionMat.uniforms.uRippleStrength.value = rippleStrength;
+      }
+      if (heroWordsMat) {
+        heroWordsMat.uniforms.uTime.value = elapsed;
+        heroWordsMat.uniforms.uFade.value = heroFade;
+      }
+      dustMat.uniforms.uTime.value = elapsed;
+
+      // Update camera choreography or user orbit
+      if (autoCamera) {
+        evaluateCinemaCamera(timeline, _camPos, _camTgt);
+        camera.position.lerp(_camPos, Math.min(1, dt * 3.4));
+        controls.target.lerp(_camTgt, Math.min(1, dt * 3.4));
+      }
+      controls.update();
+
+      // Update HUD scrubber, act badge & Act 5 dedication
+      timelineScrubber.value = timeline.toFixed(2);
+      timeDisplay.textContent = `${timeline.toFixed(1).padStart(4, '0')}s`;
+
+      let actIdx = 4;
+      for (let i = 0; i < ACT_META.length; i++) {
+        if (timeline < ACT_META[i].end || i === ACT_META.length - 1) {
+          actIdx = i;
+          break;
+        }
+      }
+      if (actIdx !== currentActIdx) {
+        currentActIdx = actIdx;
+        liveActBadge.textContent = ACT_META[actIdx].label;
+        actPills.forEach((p, idx) => p.classList.toggle('act-pill-active', idx === actIdx));
+      }
+
+      if (activeLovedName || activeSenderName) {
+        finaleDedication.style.opacity = dedicationAlpha.toFixed(3);
+      } else {
+        finaleDedication.style.opacity = '0';
+      }
+
+      composer.render();
+
+      if (isCapturingVideo) {
+        drawCompositeVideoFrame(dedicationAlpha);
+      }
+
+      // Seamlessly repeat chosen clip window (or short uploaded song) & move trimmer playhead
+      enforceClipWindowLoop();
+    }
+
+    async function init() {
+      const overlay = document.getElementById('loading-overlay');
+      const bar = document.getElementById('loading-bar');
+      const status = document.getElementById('loading-status');
+
+      bar.style.width = '28%';
+      status.textContent = 'Loading Urdu, Hindi & English Fonts (28%)';
+
+      try {
+        await Promise.race([
+          document.fonts.ready,
+          new Promise((r) => setTimeout(r, 2500))
+        ]);
+      } catch (_) {}
+
+      bar.style.width = '56%';
+      status.textContent = 'Rendering 4K Multilingual Atlas (56%)';
+      await new Promise((r) => setTimeout(r, 30));
+
+      // Parse Gift URL Parameters (?to=Name&from=Sender&f=flower&p=palette&lang=mix&w=word1|word2)
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlTo = (urlParams.get('to') || urlParams.get('name') || '').trim().slice(0, 24);
+      const urlFrom = (urlParams.get('from') || '').trim().slice(0, 24);
+      const urlFlower = (urlParams.get('f') || '').trim().toLowerCase();
+      const urlPalette = (urlParams.get('p') || '').trim();
+      const urlLang = (urlParams.get('lang') || '').trim();
+      const urlWordsRaw = (urlParams.get('w') || '').trim();
+      const urlGiftFlag = urlParams.get('gift') === '1';
+      const urlTrack = (urlParams.get('m') || '').trim().toLowerCase();
+      const urlTrackStart = parseFloat(urlParams.get('ms'));
+      const urlTrackLen = parseFloat(urlParams.get('ml'));
+
+      activeLovedName = urlTo;
+      activeSenderName = urlFrom;
+      if (FLOWER_CONFIGS[urlFlower]) setFlowerByKey(urlFlower);
+      if (PALETTES[urlPalette]) setPaletteByKey(urlPalette, true);
+      if (['default', 'urdu', 'hindi', 'english', 'global'].includes(urlLang)) {
+        activeLangMix = urlLang;
+      }
+      if (urlWordsRaw) {
+        activeCustomWords = urlWordsRaw.split('|').map((s) => s.trim()).filter(Boolean);
+      }
+      if (Number.isFinite(urlTrackLen) && urlTrackLen >= 5) {
+        setClipLengthPref(urlTrackLen);
+      }
+      if (FEATURED_TRACKS[urlTrack]) {
+        selectFeaturedTrack(urlTrack, Number.isFinite(urlTrackStart) ? urlTrackStart : null, true);
+      } else {
+        selectFeaturedTrack('track1', null, false);
+      }
+
+      isRecipientMode = Boolean(urlTo || urlWordsRaw || urlGiftFlag);
+      applyRecipientLockUI();
+
+      const initFlowerLabel = (FLOWER_CONFIGS[activeFlowerType] || FLOWER_CONFIGS.rose).label;
+      if (activeLovedName) {
+        document.title = `For ${activeLovedName} — Eternal ${initFlowerLabel}`;
+        dedicationTo.textContent = `For ${activeLovedName}`;
+        dedicationFrom.textContent = activeSenderName ? `— ${activeSenderName}` : '';
+      }
+
+      const initialPhrases = activeCustomWords.length > 0
+        ? buildWeightedPhrases('custom', activeCustomWords, activeLovedName)
+        : buildWeightedPhrases(activeLangMix, null, activeLovedName);
+
+      currentAtlas = createMultilingualAtlas(
+        initialPhrases,
+        renderer.capabilities.maxTextureSize,
+        renderer.capabilities.getMaxAnisotropy()
+      );
+
+      bar.style.width = '82%';
+      status.textContent = `Sculpting ${initFlowerLabel} & 55,000 Words (82%)`;
+      await new Promise((r) => setTimeout(r, 40));
+
+      buildVelvetCore();
+      buildRoseSystem(activeDensity);
+      buildHeroWords();
+      updateDisplaySizing();
+
+      // Pre-warm shaders so starting the bloom has zero frame stutter
+      composer.render();
+
+      bar.style.width = '100%';
+      status.textContent = 'Ready (100%)';
+      await new Promise((r) => setTimeout(r, 180));
+
+      overlay.classList.add('opacity-0', 'pointer-events-none');
+      setTimeout(() => overlay.remove(), 750);
+
+      showCurtain(isRecipientMode ? 'recipient' : 'creator');
+      startRenderLoop();
+    }
+
+    init();
+  </script>
+</body>
+</html>
